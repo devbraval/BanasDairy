@@ -65,6 +65,15 @@ const DEFAULT_RATES = [
 
 export const initializeSchema = async () => {
     await pool.query(`
+        CREATE TABLE IF NOT EXISTS plc_readings (
+            id BIGSERIAL PRIMARY KEY,
+            temperature DOUBLE PRECISION NOT NULL,
+            pressure DOUBLE PRECISION NOT NULL,
+            motor_status BOOLEAN NOT NULL,
+            telemetry JSONB,
+            recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
         ALTER TABLE plc_readings
         ADD COLUMN IF NOT EXISTS telemetry JSONB;
 

@@ -1,5 +1,7 @@
 import { checkDBHealth } from "../config/db.js";
+import env from "../config/env.js";
 import { CSV_SENSOR_TAGS } from "../config/csvTagLoader.js";
+import { getActivePlcVariables } from "../config/plc.js";
 import { PLC_VARIABLES } from "../config/plcVariables.js";
 import pollingService from "../services/polling.service.js";
 import {
@@ -101,9 +103,10 @@ export const getStatus = async (_req, res, next) => {
 export const getVariables = (_req, res) => {
     res.status(200).json({
         success: true,
-        data: PLC_VARIABLES,
-        csvSensorsCount: CSV_SENSOR_TAGS.length,
-        csvSensors: CSV_SENSOR_TAGS
+        tagSource: env.plc.tagSource,
+        data: env.plc.tagSource === "legacy" ? PLC_VARIABLES : getActivePlcVariables(),
+        sensorsCount: CSV_SENSOR_TAGS.length,
+        sensors: CSV_SENSOR_TAGS
     });
 };
 

@@ -1,6 +1,7 @@
 import env from "../config/env.js";
 import { checkDBHealth } from "../config/db.js";
-import { PLC_VARIABLES, getDbMappedVariables } from "../config/plcVariables.js";
+import { getActivePlcVariables } from "../config/plc.js";
+import { getDbMappedVariables } from "../config/plcVariables.js";
 import {
     connectPLC,
     disconnectPLC,
@@ -579,7 +580,8 @@ class PollingService {
                 port: env.plc.port,
                 rack: env.plc.rack,
                 slot: env.plc.slot,
-                variables: Object.keys(PLC_VARIABLES),
+                tagSource: env.plc.tagSource,
+                variables: Object.keys(getActivePlcVariables()),
                 ...this.plcState
             },
             database: {

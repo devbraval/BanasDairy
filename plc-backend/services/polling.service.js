@@ -12,6 +12,7 @@ import {
     validatePLCData
 } from "./plc.service.js";
 import {
+    getSensorScaleOverrides,
     insertPlcEvent,
     insertReading,
     insertSensorReading
@@ -45,6 +46,8 @@ class PollingService {
         this.lastPersistedSequence = null;
         this.lastPersistedData = null;
         this.lastMotorStatus = null;
+        this.scaleOverrides = {};
+        this.lastRawValues = null;
         this.testTelemetry = null;
         this.testTelemetryExpiresAt = 0;
 
@@ -352,16 +355,17 @@ class PollingService {
                     validation = validatePLCData(rawValues);
                 } else if (env.plc.tagSource === "both") {
                     validation = validatePLCData(rawValues);
-                    sensorCheck = validateCsvSensorData(rawValues);
+                    sensorCheck = validateCsvSensorData(rawValues, this.scaleOverrides);
                     if (!validation.valid && sensorCheck.valid) {
                         validation = { valid: true, data: sensorCheck.derivedLegacy, errors: [] };
                     }
                 } else {
-                    sensorCheck = validateCsvSensorData(rawValues);
+                    sensorCheck = validateCsvSensorData(rawValues, this.scaleOverrides);
                     validation = sensorCheck.valid
                         ? { valid: true, data: sensorCheck.derivedLegacy, errors: [] }
                         : { valid: false, data: null, errors: sensorCheck.errors };
                 }
+                this.lastRawValues = rawValues;
 
                 if (!validation.valid) {
                     this.stats.invalidPolls += 1;
@@ -480,6 +484,37 @@ class PollingService {
         await this.activePollPromise;
     }
 
+    async refreshScaleOverrides() {
+        this.scaleOverrides = await getSensorScaleOverrides();
+        if (this.lastRawValues && env.plc.tagSource !== "legacy") {
+            const sensorCheck = validateCsvSensorData(this.lastRawValues, this.scaleOverrides);
+            if (sensorCheck.valid && this.latestReading) {
+                const now = new Date();
+                this.latestSensorSnapshot = {
+                    sequence: this.latestReading.sequence,
+                    timestamp: now.toISOString(),
+                    ...sensorCheck.snapshot
+                };
+                this.latestReading = {
+                    ...this.latestReading,
+                    data: {
+                        ...this.latestReading.data,
+                        ...sensorCheck.derivedLegacy,
+                        sensors: sensorCheck.snapshot
+                    },
+                    sensorSnapshot: sensorCheck.snapshot
+                };
+                emitPLCData({
+                    ...this.latestReading.data,
+                    sequence: this.latestReading.sequence,
+                    timestamp: now.toISOString(),
+                    isStale: false
+                });
+            }
+        }
+        return this.scaleOverrides;
+    }
+
     async start() {
         if (this.running) {
             return;
@@ -492,6 +527,8 @@ class PollingService {
         const dbHealth = await checkDBHealth();
         this.dbState.connected = dbHealth.connected;
         this.dbState.lastError = dbHealth.error;
+
+        await this.refreshScaleOverrides().catch(() => {});
 
         // Initial connection attempt (non-fatal if PLC is temporarily offline).
         await this.attemptConnect();

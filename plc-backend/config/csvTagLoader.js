@@ -190,7 +190,7 @@ export function computeAnalogScaled(rawVal, sclLow, sclHigh) {
     return null;
 }
 
-export function buildCsvSensorSnapshot(rawValues = {}) {
+export function buildCsvSensorSnapshot(rawValues = {}, scaleOverrides = {}) {
     const cleanValues = {};
     const badTags = [];
     const faults = {};
@@ -215,22 +215,52 @@ export function buildCsvSensorSnapshot(rawValues = {}) {
         }
     }
 
+    const resolveRange = (tagUpper, sclKey, schKey) => {
+        const ov = scaleOverrides[tagUpper] || scaleOverrides[tagUpper.replace("_", "-")] || null;
+        const minVal =
+            ov && typeof ov.minScale === "number" && Number.isFinite(ov.minScale)
+                ? ov.minScale
+                : cleanValues[sclKey];
+        const maxVal =
+            ov && typeof ov.maxScale === "number" && Number.isFinite(ov.maxScale)
+                ? ov.maxScale
+                : cleanValues[schKey];
+        if (typeof minVal === "number" && Number.isFinite(minVal)) {
+            scaling[`${tagUpper}SCL`] = minVal;
+        }
+        if (typeof maxVal === "number" && Number.isFinite(maxVal)) {
+            scaling[`${tagUpper}SCH`] = maxVal;
+        }
+        return { minVal, maxVal };
+    };
+
     const scaled = {};
-    // TT_01..TT_08 scaled °C
+    // TT_01..TT_08 scaled °C — always computed from raw PLC SCL/SCH so UI Min/Max edits do not alter Act Value
     for (let i = 1; i <= 8; i += 1) {
         const pad = String(i).padStart(2, "0");
         const raw = cleanValues[`tt_${pad}`];
-        const scl = cleanValues[`tt_${pad}scl`];
-        const sch = cleanValues[`tt_${pad}sch`];
-        scaled[`tt_${pad}_c`] = computeAnalogScaled(raw, scl, sch);
+        resolveRange(`TT_${pad}`, `tt_${pad}scl`, `tt_${pad}sch`);
+        scaled[`tt_${pad}_c`] = computeAnalogScaled(
+            raw,
+            cleanValues[`tt_${pad}scl`],
+            cleanValues[`tt_${pad}sch`]
+        );
     }
-    // PT_01..PT_10 scaled bar
+    // PT_01..PT_10 scaled bar — always computed from raw PLC SCL/SCH
     for (let i = 1; i <= 10; i += 1) {
         const pad = String(i).padStart(2, "0");
         const raw = cleanValues[`pt_${pad}`];
-        const scl = cleanValues[`pt_${pad}scl`];
-        const sch = cleanValues[`pt_${pad}sch`];
-        scaled[`pt_${pad}_bar`] = computeAnalogScaled(raw, scl, sch);
+        resolveRange(`PT_${pad}`, `pt_${pad}scl`, `pt_${pad}sch`);
+        scaled[`pt_${pad}_bar`] = computeAnalogScaled(
+            raw,
+            cleanValues[`pt_${pad}scl`],
+            cleanValues[`pt_${pad}sch`]
+        );
+    }
+    // FT_01..FT_09 scaling limits
+    for (let i = 1; i <= 9; i += 1) {
+        const pad = String(i).padStart(2, "0");
+        resolveRange(`FT_${pad}`, `ft_${pad}scl`, `ft_${pad}sch`);
     }
 
     return {

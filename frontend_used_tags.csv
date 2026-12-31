@@ -1,0 +1,126 @@
+tag_name,address_or_path,absolute_address_from_watch,data_type,unit_from_hmi,description,frontend_screen,frontend_usage
+TT_01,%IW96,%IW96,Int,,Filtrate Water Main Header Temperature -- TT-01,SCADA Overview Table & FILTERATE WATER 2D Diagram,Live Act Value (scaled °C displayed)
+TT_01SCL,%MD1008,,Real,,Filtrate Water Main Header Temperature -- TT-01 – scaling range low,SCADA Overview Table,Default Min limit
+TT_01SCH,%MD1004,,Real,,Filtrate Water Main Header Temperature -- TT-01 – scaling range high,SCADA Overview Table,Default Max limit
+TT_01_FLT,%M50.0,,Bool,,Filtrate Water Main Header Temperature -- TT-01 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+TT_02,%IW98,%IW98,Int,,Soft Water Main Header Temperature -- TT-02,SCADA Overview Table & SOFT WATER 2D Diagram,Live Act Value (scaled °C displayed)
+TT_02SCL,%MD1012,,Real,,Soft Water Main Header Temperature -- TT-02 – scaling range low,SCADA Overview Table,Default Min limit
+TT_02SCH,%MD1016,,Real,,Soft Water Main Header Temperature -- TT-02 – scaling range high,SCADA Overview Table,Default Max limit
+TT_02_FLT,%M50.1,,Bool,,Soft Water Main Header Temperature -- TT-02 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+TT_03,%IW100,%IW100,Int,,Chilled Water Main Header Temperature -- TT-03,SCADA Overview Table & CHILLED WATER 2D Diagram,Live Act Value (scaled °C displayed)
+TT_03SCL,%MD1020,,Real,,Chilled Water Main Header Temperature -- TT-03 – scaling range low,SCADA Overview Table,Default Min limit
+TT_03SCH,%MD1024,,Real,,Chilled Water Main Header Temperature -- TT-03 – scaling range high,SCADA Overview Table,Default Max limit
+TT_03_FLT,%M50.2,,Bool,,Chilled Water Main Header Temperature -- TT-03 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+TT_04,%IW102,%IW102,Int,,Chilled Water Retrograder Header Temperature -- TT-04,SCADA Overview Table & CHILLED WATER 2D Diagram,Live Act Value (scaled °C displayed)
+TT_04SCL,%MD1028,,Real,,Chilled Water Retrograder Header Temperature -- TT-04 – scaling range low,SCADA Overview Table,Default Min limit
+TT_04SCH,%MD1032,,Real,,Chilled Water Retrograder Header Temperature -- TT-04 – scaling range high,SCADA Overview Table,Default Max limit
+TT_04_FLT,%M50.4,,Bool,,Chilled Water Retrograder Header Temperature -- TT-04 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+TT_05,%IW104,%IW104,Int,,Steam Line Main Header Temperature -- TT-05,SCADA Overview Table,Live Act Value (scaled °C displayed)
+TT_05SCL,%MD1036,,Real,,Steam Line Main Header Temperature -- TT-05 – scaling range low,SCADA Overview Table,Default Min limit
+TT_05SCH,%MD1040,,Real,,Steam Line Main Header Temperature -- TT-05 – scaling range high,SCADA Overview Table,Default Max limit
+TT_05_FLT,%M50.5,,Bool,,Steam Line Main Header Temperature -- TT-05 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+TT_06,%IW106,%IW106,Int,,PHE Outlet Temperature -- TT-06,SCADA Overview Table & HOT WATER SYSTEM 2D Diagram,Live Act Value (scaled °C displayed)
+TT_06SCL,%MD1044,,Real,,PHE Outlet Temperature -- TT-06 – scaling range low,SCADA Overview Table,Default Min limit
+TT_06SCH,%MD1048,,Real,,PHE Outlet Temperature -- TT-06 – scaling range high,SCADA Overview Table,Default Max limit
+TT_06_FLT,%M50.6,,Bool,,PHE Outlet Temperature -- TT-06 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+TT_07,%IW108,%IW108,Int,,Oil Tank Outlet Temperature for FF Line -- TT-07,SCADA Overview Table & VEGITABLE OIL PIPE 2D Diagram,Live Act Value (scaled °C displayed)
+TT_07SCL,%MD1052,,Real,,Oil Tank Outlet Temperature for FF Line -- TT-07 – scaling range low,SCADA Overview Table,Default Min limit
+TT_07SCH,%MD1056,,Real,,Oil Tank Outlet Temperature for FF Line -- TT-07 – scaling range high,SCADA Overview Table,Default Max limit
+TT_07_FLT,%M50.7,,Bool,,Oil Tank Outlet Temperature for FF Line -- TT-07 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+TT_08,%IW110,%IW110,Int,,Oil Tank Outlet Temperature for SP Line -- TT-08,SCADA Overview Table & VEGITABLE OIL PIPE 2D Diagram,Live Act Value (scaled °C displayed)
+TT_08SCL,%MD1060,,Real,,Oil Tank Outlet Temperature for SP Line -- TT-08 – scaling range low,SCADA Overview Table,Default Min limit
+TT_08SCH,%MD1064,,Real,,Oil Tank Outlet Temperature for SP Line -- TT-08 – scaling range high,SCADA Overview Table,Default Max limit
+TT_08_FLT,%M51.0,,Bool,,Oil Tank Outlet Temperature for SP Line -- TT-08 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+PT_01,%IW176,%IW176,Int,,Filtrate Water Main Header Pressure -- PT-01,SCADA Overview Table & FILTERATE WATER 2D Diagram,Live Act Value (scaled Bar displayed)
+PT_01SCL,%MD1068,,Real,,Filtrate Water Main Header Pressure -- PT-01 – scaling range low,SCADA Overview Table,Default Min limit
+PT_01SCH,%MD1072,,Real,,Filtrate Water Main Header Pressure -- PT-01 – scaling range high,SCADA Overview Table,Default Max limit
+PT_01_FLT,%M51.1,,Bool,,Filtrate Water Main Header Pressure -- PT-01 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+PT_02,%IW178,%IW178,Int,,Soft Water Main Header Pressure -- PT-02,SCADA Overview Table & SOFT WATER 2D Diagram,Live Act Value (scaled Bar displayed)
+PT_02SCL,%MD1076,,Real,,Soft Water Main Header Pressure -- PT-02 – scaling range low,SCADA Overview Table,Default Min limit
+PT_02SCH,%MD1080,,Real,,Soft Water Main Header Pressure -- PT-02 – scaling range high,SCADA Overview Table,Default Max limit
+PT_02_FLT,%M51.2,,Bool,,Soft Water Main Header Pressure -- PT-02 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+PT_03,%IW180,%IW180,Int,,Chilled Water Main Header Pressure -- PT-03,SCADA Overview Table & CHILLED WATER 2D Diagram,Live Act Value (scaled Bar displayed)
+PT_03SCL,%MD1084,,Real,,Chilled Water Main Header Pressure -- PT-03 – scaling range low,SCADA Overview Table,Default Min limit
+PT_03SCH,%MD1088,,Real,,Chilled Water Main Header Pressure -- PT-03 – scaling range high,SCADA Overview Table,Default Max limit
+PT_03_FLT,%M50.3,,Bool,,Chilled Water Main Header Pressure -- PT-03 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+PT_04,%IW182,%IW182,Int,,Air Line Main Header Pressure -- PT-04,SCADA Overview Table & COMPRESSOR AIR 2D Diagram,Live Act Value (scaled Bar displayed)
+PT_04SCL,%MD1092,,Real,,Air Line Main Header Pressure -- PT-04 – scaling range low,SCADA Overview Table,Default Min limit
+PT_04SCH,%MD1096,,Real,,Air Line Main Header Pressure -- PT-04 – scaling range high,SCADA Overview Table,Default Max limit
+PT_04_FLT,%M51.3,,Bool,,Air Line Main Header Pressure -- PT-04 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+PT_05,%IW184,%IW184,Int,,Steam Line Main Header Pressure -- PT-05,SCADA Overview Table,Live Act Value (scaled Bar displayed)
+PT_05SCL,%MD1100,,Real,,Steam Line Main Header Pressure -- PT-05 – scaling range low,SCADA Overview Table,Default Min limit
+PT_05SCH,%MD1104,,Real,,Steam Line Main Header Pressure -- PT-05 – scaling range high,SCADA Overview Table,Default Max limit
+PT_05_FLT,%M51.4,,Bool,,Steam Line Main Header Pressure -- PT-05 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+PT_06,%IW186,%IW186,Int,,Steam Inlet Accumulator Pressure -- PT-06,SCADA Overview Table,Live Act Value (scaled Bar displayed)
+PT_06SCL,%MD1108,,Real,,Steam Inlet Accumulator Pressure -- PT-06 – scaling range low,SCADA Overview Table,Default Min limit
+PT_06SCH,%MD1112,,Real,,Steam Inlet Accumulator Pressure -- PT-06 – scaling range high,SCADA Overview Table,Default Max limit
+PT_06_FLT,%M51.5,,Bool,,Steam Inlet Accumulator Pressure -- PT-06 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+PT_07,%IW188,%IW188,Int,,Steam Inlet FF Dryer Pressure -- PT-07,SCADA Overview Table,Live Act Value (scaled Bar displayed)
+PT_07SCL,%MD1116,,Real,,Steam Inlet FF Dryer Pressure -- PT-07 – scaling range low,SCADA Overview Table,Default Min limit
+PT_07SCH,%MD1120,,Real,,Steam Inlet FF Dryer Pressure -- PT-07 – scaling range high,SCADA Overview Table,Default Max limit
+PT_07_FLT,%M51.6,,Bool,,Steam Inlet FF Dryer Pressure -- PT-07 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+PT_09,%IW128,%IW128,Int,,"Steam Inlet for Blancher FF & SP (Cooker, Retrograder, Diping System) Pressure -- PT-09",SCADA Overview Table,Live Act Value (scaled Bar displayed)
+PT_09SCL,%MD1132,,Real,,"Steam Inlet for Blancher FF & SP (Cooker, Retrograder, Diping System) Pressure -- PT-09 – scaling range low",SCADA Overview Table,Default Min limit
+PT_09SCH,%MD1136,,Real,,"Steam Inlet for Blancher FF & SP (Cooker, Retrograder, Diping System) Pressure -- PT-09 – scaling range high",SCADA Overview Table,Default Max limit
+PT_09_FLT,%M52.0,,Bool,,"Steam Inlet for Blancher FF & SP (Cooker, Retrograder, Diping System) Pressure -- PT-09 – fault / channel error",SCADA Overview Table,Fault / Error alarm highlight
+PT_10,%IW130,%IW130,Int,,Steam Inlet Fryer for Blancher FF & SP Line Pressure -- PT-10,SCADA Overview Table,Live Act Value (scaled Bar displayed)
+PT_10SCL,%MD1140,,Real,,Steam Inlet Fryer for Blancher FF & SP Line Pressure -- PT-10 – scaling range low,SCADA Overview Table,Default Min limit
+PT_10SCH,%MD1144,,Real,,Steam Inlet Fryer for Blancher FF & SP Line Pressure -- PT-10 – scaling range high,SCADA Overview Table,Default Max limit
+PT_10_FLT,%M52.1,,Bool,,Steam Inlet Fryer for Blancher FF & SP Line Pressure -- PT-10 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+FT1_SAI,%MD8008,,Real,kg/hr,HP Steam Line Flow -- FT-01 – scaled process value (engineering units),SCADA Overview Table,Live Act Value (flow rate m3/hr / Nm3/hr displayed)
+FT_01SCL,%MD1148,,Real,,HP Steam Line Flow -- FT-01 – scaling range low,SCADA Overview Table,Default Min limit
+FT_01SCH,%MD1152,,Real,,HP Steam Line Flow -- FT-01 – scaling range high,SCADA Overview Table,Default Max limit
+FT_01_FLT,%M52.2,,Bool,,HP Steam Line Flow -- FT-01 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+FT2_SAI,%MD8012,,Real,,Condansate Line Flow -- FT-02 – scaled process value (engineering units),SCADA Overview Table,Live Act Value (flow rate m3/hr / Nm3/hr displayed)
+FT_02SCL,%MD1156,,Real,,Condansate Line Flow -- FT-02 – scaling range low,SCADA Overview Table,Default Min limit
+FT_02SCH,%MD1160,,Real,,Condansate Line Flow -- FT-02 – scaling range high,SCADA Overview Table,Default Max limit
+FT_02_FLT,%M52.3,,Bool,,Condansate Line Flow -- FT-02 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+FT3_SAI,%MD8016,,Real,m³/hr,Raw Water Flow -- FT-03 – scaled process value (engineering units),SCADA Overview Table & FILTERATE WATER 2D Diagram,Live Act Value (flow rate m3/hr / Nm3/hr displayed)
+FT_03SCL,%MD1164,,Real,,Raw Water Flow -- FT-03 – scaling range low,SCADA Overview Table,Default Min limit
+FT_03SCH,%MD1168,,Real,,Raw Water Flow -- FT-03 – scaling range high,SCADA Overview Table,Default Max limit
+FT_03_FLT,%M52.4,,Bool,,Raw Water Flow -- FT-03 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+FT4_SAI,%MD8000,,Real,m³/hr,Soft Water Flow -- FT-04 – scaled process value (engineering units),SCADA Overview Table & SOFT WATER 2D Diagram,Live Act Value (flow rate m3/hr / Nm3/hr displayed)
+FT_04SCL,%MD1172,,Real,,Soft Water Flow -- FT-04 – scaling range low,SCADA Overview Table,Default Min limit
+FT_04SCH,%MD1176,,Real,,Soft Water Flow -- FT-04 – scaling range high,SCADA Overview Table,Default Max limit
+FT_04_FLT,%M52.5,,Bool,,Soft Water Flow -- FT-04 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+FT5_SAI,%MD8004,,Real,m³/hr,RO Water Flow -- FT-05 – scaled process value (engineering units),SCADA Overview Table & CHILLED WATER 2D Diagram,Live Act Value (flow rate m3/hr / Nm3/hr displayed)
+FT_05SCL,%MD1180,,Real,,RO Water Flow -- FT-05 – scaling range low,SCADA Overview Table,Default Min limit
+FT_05SCH,%MD1184,,Real,,RO Water Flow -- FT-05 – scaling range high,SCADA Overview Table,Default Max limit
+FT_05_FLT,%M52.6,,Bool,,RO Water Flow -- FT-05 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+FT6_SAI,%MD8032,,Real,Nm³/hr,Air Line Flow -- FT-06 – scaled process value (engineering units),SCADA Overview Table & COMPRESSOR AIR 2D Diagram,Live Act Value (flow rate m3/hr / Nm3/hr displayed)
+FT_06SCL,%MD1188,,Real,,Air Line Flow -- FT-06 – scaling range low,SCADA Overview Table,Default Min limit
+FT_06SCH,%MD1192,,Real,,Air Line Flow -- FT-06 – scaling range high,SCADA Overview Table,Default Max limit
+FT_06_FLT,%M52.7,,Bool,,Air Line Flow -- FT-06 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+FT7_SAI,%MD8020,,Real,m³/hr,Chilled Water Main Header Flow -- FT-07 – scaled process value (engineering units),SCADA Overview Table & CHILLED WATER 2D Diagram,Live Act Value (flow rate m3/hr / Nm3/hr displayed)
+FT_07SCL,%MD1196,,Real,,Chilled Water Main Header Flow -- FT-07 – scaling range low,SCADA Overview Table,Default Min limit
+FT_07SCH,%MD1200,,Real,,Chilled Water Main Header Flow -- FT-07 – scaling range high,SCADA Overview Table,Default Max limit
+FT_07_FLT,%M53.0,,Bool,,Chilled Water Main Header Flow -- FT-07 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+FT8_SAI,%MD8024,,Real,m³/hr,Vegetable Oil Flow for FF Line -- FT-08 – scaled process value (engineering units),SCADA Overview Table & VEGITABLE OIL PIPE 2D Diagram,Live Act Value (flow rate m3/hr / Nm3/hr displayed)
+FT_08SCL,%MD1204,,Real,,Vegetable Oil Flow for FF Line -- FT-08 – scaling range low,SCADA Overview Table,Default Min limit
+FT_08SCH,%MD1208,,Real,,Vegetable Oil Flow for FF Line -- FT-08 – scaling range high,SCADA Overview Table,Default Max limit
+FT_08_FLT,%M53.1,,Bool,,Vegetable Oil Flow for FF Line -- FT-08 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+FT9_SAI,%MD8028,,Real,m³/hr,Vegetable Oil Flow for SP Line -- FT-09 – scaled process value (engineering units),SCADA Overview Table & VEGITABLE OIL PIPE 2D Diagram,Live Act Value (flow rate m3/hr / Nm3/hr displayed)
+FT_09SCL,%MD1214,,Real,,Vegetable Oil Flow for SP Line -- FT-09 – scaling range low,SCADA Overview Table,Default Min limit
+FT_09SCH,%MD1218,,Real,,Vegetable Oil Flow for SP Line -- FT-09 – scaling range high,SCADA Overview Table,Default Max limit
+FT_09_FLT,%M53.2,,Bool,,Vegetable Oil Flow for SP Line -- FT-09 – fault / channel error,SCADA Overview Table,Fault / Error alarm highlight
+voltage p_p,%MD512,,Real,V,Voltage – Power meter PAC3200 – Voltage L1-L2 (p-p),SCADA Overview Table (Power Meter PAC3200),Voltage R-Y (V)
+voltage p2_p2,%MD516,,Real,V,Voltage – Power meter PAC3200 – Voltage L2-L3 (p-p),SCADA Overview Table (Power Meter PAC3200),Voltage Y-B (V)
+voltage p3_p3,%MD520,,Real,,Voltage – Power meter PAC3200 – Voltage L3-L1 (p-p),SCADA Overview Table (Power Meter PAC3200),Voltage B-R (V)
+CURRENT-1,%MD524,,Real,A,Current – Power meter PAC3200 – Current L1,SCADA Overview Table (Power Meter PAC3200),Current R (A)
+CURRENT-2,%MD528,,Real,A,Current – Power meter PAC3200 – Current L2,SCADA Overview Table (Power Meter PAC3200),Current Y (A)
+CURRENT-3,%MD532,,Real,,Current – Power meter PAC3200 – Current L3,SCADA Overview Table (Power Meter PAC3200),Current B (A)
+Voltage Unbalance L-N Worst,%MD644,,Real,,,SCADA Overview Table (Power Meter PAC3200),Unbalance V (%)
+Current Unbalance Worst,%MD640,,Real,,,SCADA Overview Table (Power Meter PAC3200),Unbalance C (%)
+FREQUNCY_PAC3200,%MD608,,Real,,Frequency – Power meter PAC3200 – Frequency (PAC3200),SCADA Overview Table (Power Meter PAC3200),Frequency (Hz)
+KW_ACTIVE_POWER,%MD628,,Real,,Power meter PAC3200 – Active power (kW),SCADA Overview Table (Power Meter PAC3200),Power (kW)
+KW,%MD3050,,Real,,Power,SCADA Overview Table (Power Meter PAC3200),Power fallback / active load (kW)
+KWH,%MD3054,,DInt,,Power meter PAC3200 – Active energy (kWh),SCADA Overview Table (Power Meter PAC3200),Total Energy (kWh)
+TOTAL_POWER_FACTOR,%MD636,,Real,,Power meter PAC3200 – Power factor total,SCADA Overview Table (Power Meter PAC3200),Power Factor (P.F.)
+SP_PID1,%MD2500,,Real,,PID loop PID_01 – setpoint,CHILLED WATER 2D Diagram (PID-01),PID-01 SetPoint / Mode
+pid_1.1,%MW8050,,Int,,OUT – PID loop PID_01,CHILLED WATER 2D Diagram (PID-01),PID-01 Auto/Manual Mode bit
+PID_1,%MW6000,,Int,,PID loop PID_01,CHILLED WATER 2D Diagram (PID-01),PID-01 Manual Value
+AO_PID_1,%QW160,,Int,,PID loop PID_01,CHILLED WATER 2D Diagram (PID-01),PID-01 Control Valve Output (%)
+SP_PID2,%MD2050,,Real,,PID loop PID_02 – setpoint,HOT WATER SYSTEM 2D Diagram (PID-02),PID-02 SetPoint / Auto On
+pid_2.2,%MW8055,,Int,,OUT – PID loop PID_02,HOT WATER SYSTEM 2D Diagram (PID-02),PID-02 Auto/Manual Mode bit
+PID_2,%MW8010,,Int,,PID loop PID_02,HOT WATER SYSTEM 2D Diagram (PID-02),PID-02 Manual Value
+AO_PID_2,%QW162,,Int,,PID loop PID_02,HOT WATER SYSTEM 2D Diagram (PID-02),PID-02 Control Valve Output (%)

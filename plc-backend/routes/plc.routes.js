@@ -6,11 +6,14 @@ import {
     getLiveData,
     getLiveSensorData,
     getSensorHistory,
+    getSensorScales,
     getSensorTags,
     getStats,
     getStatus,
     getVariables,
-    postTestTelemetry
+    postTestTelemetry,
+    resetSensorScale,
+    updateSensorScale
 } from "../controllers/plc.controller.js";
 import {
     validateHistoryQuery,
@@ -28,6 +31,9 @@ router.get("/events", getEvents);
 router.get("/sensors/tags", getSensorTags);
 router.get("/sensors/live", getLiveSensorData);
 router.get("/sensors/history", validateHistoryQuery, getSensorHistory);
+router.get("/sensors/scales", getSensorScales);
+router.put("/sensors/scales", updateSensorScale);
+router.delete("/sensors/scales/:tag", resetSensorScale);
 router.post("/test-telemetry", postTestTelemetry);
 router.delete("/test-telemetry", deleteTestTelemetry);
 

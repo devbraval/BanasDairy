@@ -4,10 +4,11 @@ import { PlcProvider } from './context/PlcContext';
 import ConfigPage from './pages/ConfigPage';
 import DataEntryPage from './pages/DataEntryPage';
 import DayReportPage from './pages/DayReportPage';
-import Plant3DPage from './pages/Plant3DPage';
+import OverviewPage from './pages/OverviewPage';
+// import Plant3DPage from './pages/Plant3DPage';
 
 function Shell() {
-  const [screen, setScreen] = useState('plant');
+  const [screen, setScreen] = useState('overview');
 
   useEffect(() => {
     document.body.classList.toggle('scr', screen !== 'plant');
@@ -17,7 +18,8 @@ function Shell() {
   return (
     <>
       <Header screen={screen} onNavigate={setScreen} />
-      <Plant3DPage active={screen === 'plant'} />
+      {/* <Plant3DPage active={screen === 'plant'} /> */}
+      {screen === 'overview' && <OverviewPage />}
       {screen === 'report' && <DayReportPage active />}
       {screen === 'entry' && (
         <DataEntryPage onGoConfig={() => setScreen('config')} />

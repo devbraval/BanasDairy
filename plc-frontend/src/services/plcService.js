@@ -11,4 +11,7 @@ export const plcService = {
   getSensorTags: (params = {}) => api.get('/api/plc/sensors/tags', { params }),
   getSensorsLive: () => api.get('/api/plc/sensors/live'),
   getSensorsHistory: (params = {}) => api.get('/api/plc/sensors/history', { params }),
+  getSensorScales: () => api.get('/api/plc/sensors/scales'),
+  updateSensorScale: (payload) => api.put('/api/plc/sensors/scales', payload),
+  resetSensorScale: (tag) => api.delete(`/api/plc/sensors/scales/${encodeURIComponent(tag)}`),
 };

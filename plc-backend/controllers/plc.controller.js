@@ -5,12 +5,16 @@ import { getActivePlcVariables } from "../config/plc.js";
 import { PLC_VARIABLES } from "../config/plcVariables.js";
 import pollingService from "../services/polling.service.js";
 import {
+    deleteSensorScaleOverride,
     getHistoricalReadings,
     getHistoricalSensorReadings,
     getReadingStatistics,
     getRecentPlcEvents,
-    getSensorTagsCatalog
+    getSensorScaleOverrides,
+    getSensorTagsCatalog,
+    upsertSensorScaleOverride
 } from "../services/readingStorage.service.js";
+import { emitSyncEvent } from "../services/socket.service.js";
 
 export const getHealth = async (_req, res, next) => {
     try {
@@ -148,6 +152,68 @@ export const getSensorHistory = async (req, res, next) => {
                 offset: result.offset
             }
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getSensorScales = async (_req, res, next) => {
+    try {
+        const data = await getSensorScaleOverrides();
+        res.status(200).json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const updateSensorScale = async (req, res, next) => {
+    try {
+        const rawTag = String(req.body?.tag || "").trim().toUpperCase().replace("-", "_");
+        if (!rawTag) {
+            return res.status(400).json({ success: false, error: "Sensor tag is required" });
+        }
+
+        const rawMin = req.body?.minScale;
+        const rawMax = req.body?.maxScale;
+        const minScale =
+            rawMin === "" || rawMin === null || rawMin === undefined ? null : Number(rawMin);
+        const maxScale =
+            rawMax === "" || rawMax === null || rawMax === undefined ? null : Number(rawMax);
+
+        if (minScale !== null && !Number.isFinite(minScale)) {
+            return res.status(400).json({ success: false, error: "Min scale must be a valid number" });
+        }
+        if (maxScale !== null && !Number.isFinite(maxScale)) {
+            return res.status(400).json({ success: false, error: "Max scale must be a valid number" });
+        }
+        if (minScale !== null && maxScale !== null && minScale >= maxScale) {
+            return res.status(400).json({ success: false, error: "Min scale must be less than Max scale" });
+        }
+
+        const data =
+            minScale === null && maxScale === null
+                ? await deleteSensorScaleOverride(rawTag)
+                : await upsertSensorScaleOverride({ tag: rawTag, minScale, maxScale });
+
+        await pollingService.refreshScaleOverrides();
+        emitSyncEvent("sensorScales:updated", data);
+
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const resetSensorScale = async (req, res, next) => {
+    try {
+        const rawTag = String(req.params?.tag || "").trim().toUpperCase().replace("-", "_");
+        if (!rawTag) {
+            return res.status(400).json({ success: false, error: "Sensor tag is required" });
+        }
+        const data = await deleteSensorScaleOverride(rawTag);
+        await pollingService.refreshScaleOverrides();
+        emitSyncEvent("sensorScales:updated", data);
+        return res.status(200).json({ success: true, data });
     } catch (error) {
         next(error);
     }

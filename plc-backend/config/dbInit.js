@@ -272,6 +272,13 @@ export const initializeSchema = async () => {
 
         CREATE INDEX IF NOT EXISTS idx_plc_sensor_readings_recorded_at
         ON plc_sensor_readings (recorded_at DESC);
+
+        CREATE TABLE IF NOT EXISTS plc_sensor_scales (
+            sensor_tag TEXT PRIMARY KEY,
+            min_scale DOUBLE PRECISION,
+            max_scale DOUBLE PRECISION,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
     `);
 
     for (const tag of CSV_SENSOR_TAGS) {

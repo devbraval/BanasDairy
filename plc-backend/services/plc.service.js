@@ -118,7 +118,7 @@ export const validatePLCData = (rawValues) => {
 /**
  * Validates and normalizes CSV PLC sensor tags and derives summary metrics.
  */
-export const validateCsvSensorData = (rawValues) => {
+export const validateCsvSensorData = (rawValues, scaleOverrides = {}) => {
     if (!rawValues || typeof rawValues !== "object") {
         return {
             valid: false,
@@ -128,7 +128,7 @@ export const validateCsvSensorData = (rawValues) => {
         };
     }
 
-    const snapshot = buildCsvSensorSnapshot(rawValues);
+    const snapshot = buildCsvSensorSnapshot(rawValues, scaleOverrides);
     if (snapshot.summary.validCount === 0) {
         return {
             valid: false,

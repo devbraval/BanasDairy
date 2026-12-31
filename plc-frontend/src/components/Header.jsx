@@ -4,7 +4,8 @@ import { usePlc } from '../hooks/usePlc';
 import { fmtDt } from '../utils/conversions';
 
 const SCREENS = [
-  { id: 'plant', label: '3D Plant' },
+  // { id: 'plant', label: '3D Plant' },
+  { id: 'overview', label: 'SCADA' },
   { id: 'report', label: 'Day Report' },
   { id: 'entry', label: 'Data Entry' },
   { id: 'config', label: 'Configuration' },

@@ -201,6 +201,19 @@ async function run() {
     assert.ok(recentSensorRows[0].tt_05_c != null, 'Expected tt_05_c column populated in plc_sensor_readings');
     assert.ok(recentSensorRows[0].kw_active_power != null, 'Expected kw_active_power column populated in plc_sensor_readings');
 
+    const scalePutRes = await requestJson(TEST_BACKEND_PORT, 'PUT', '/api/plc/sensors/scales', {
+      tag: 'TT_01',
+      minScale: 5,
+      maxScale: 120,
+    });
+    assert.equal(scalePutRes.status, 200);
+    assert.equal(scalePutRes.json.data?.TT_01?.minScale, 5);
+    assert.equal(scalePutRes.json.data?.TT_01?.maxScale, 120);
+    const scaleGetRes = await getJson(TEST_BACKEND_PORT, '/api/plc/sensors/scales');
+    assert.equal(scaleGetRes.status, 200);
+    assert.equal(scaleGetRes.json.data?.TT_01?.maxScale, 120);
+    await requestJson(TEST_BACKEND_PORT, 'DELETE', '/api/plc/sensors/scales/TT_01');
+
     const reportRes = await getJson(TEST_BACKEND_PORT, '/api/reports/day');
     assert.equal(reportRes.status, 200);
     assert.ok(reportRes.json.data.plcSummary.sampleCount >= 1);

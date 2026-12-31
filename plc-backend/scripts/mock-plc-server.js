@@ -63,6 +63,22 @@ function writeDefaultCsvScaling() {
   for (const [iw, scl, sch, val, lo, hi] of ptScales) {
     writeScalingAndAnalogInt(iw, scl, sch, val, lo, hi);
   }
+
+  const ftScales = [
+    [1148, 1152, 0, 4000],  // FT_01 HP Steam (kg/hr)
+    [1156, 1160, 0, 4000],  // FT_02 Condensate (Ltr/hr)
+    [1164, 1168, 0, 30],    // FT_03 Raw Water (m3/h)
+    [1172, 1176, 0, 30],    // FT_04 Soft Water (m3/h)
+    [1180, 1184, 0, 20],    // FT_05 RO Water (m3/h)
+    [1188, 1192, 0, 250],   // FT_06 Air Line (Nm3/h)
+    [1196, 1200, 0, 40],    // FT_07 Chilled Water (m3/h)
+    [1204, 1208, 0, 0.2],   // FT_08 Veg Oil FF (m3/h)
+    [1214, 1218, 0, 0.2],   // FT_09 Veg Oil SP (m3/h)
+  ];
+  for (const [sclByte, schByte, lo, hi] of ftScales) {
+    areaM.writeFloatBE(lo, sclByte);
+    areaM.writeFloatBE(hi, schByte);
+  }
 }
 
 function writeCsvSensorValues(temperature, pressure, motorOn, extras = {}) {

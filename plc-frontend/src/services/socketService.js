@@ -23,6 +23,9 @@ export function createPlcSocket(handlers) {
   if (handlers.onQuickEntriesUpdated) {
     socket.on('quickEntries:updated', handlers.onQuickEntriesUpdated);
   }
+  if (handlers.onSensorScalesUpdated) {
+    socket.on('sensorScales:updated', handlers.onSensorScalesUpdated);
+  }
 
   return socket;
 }

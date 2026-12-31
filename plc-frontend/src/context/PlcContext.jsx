@@ -44,6 +44,7 @@ export function PlcProvider({ children }) {
   });
   const [docs, setDocs] = useState([]);
   const [quickEntries, setQuickEntries] = useState([]);
+  const [sensorScales, setSensorScales] = useState({});
 
   const applyConfigPayload = useCallback((payload, allItemsList = null) => {
     if (!payload) return;
@@ -125,6 +126,11 @@ export function PlcProvider({ children }) {
     setQuickEntries(Array.isArray(res.data) ? res.data : []);
   }, []);
 
+  const refreshSensorScales = useCallback(async () => {
+    const res = await plcService.getSensorScales();
+    setSensorScales(res.data && typeof res.data === 'object' ? res.data : {});
+  }, []);
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -135,6 +141,7 @@ export function PlcProvider({ children }) {
           refreshConfig(),
           refreshEntries(),
           refreshQuickEntries(),
+          refreshSensorScales(),
         ]);
         if (active) setError(null);
       } catch (err) {
@@ -153,6 +160,7 @@ export function PlcProvider({ children }) {
         refreshConfig().catch(() => {});
         refreshEntries().catch(() => {});
         refreshQuickEntries().catch(() => {});
+        refreshSensorScales().catch(() => {});
       },
       onDisconnect: () => {
         if (!active) return;
@@ -200,6 +208,10 @@ export function PlcProvider({ children }) {
       onQuickEntriesUpdated: (list) => {
         if (!active) return;
         if (Array.isArray(list)) setQuickEntries(list);
+      },
+      onSensorScalesUpdated: (map) => {
+        if (!active) return;
+        if (map && typeof map === 'object') setSensorScales(map);
       },
     });
 
@@ -337,6 +349,9 @@ export function PlcProvider({ children }) {
     refreshConfig,
     refreshEntries,
     refreshQuickEntries,
+    sensorScales,
+    setSensorScales,
+    refreshSensorScales,
   };
 
   return <PlcContext.Provider value={value}>{children}</PlcContext.Provider>;

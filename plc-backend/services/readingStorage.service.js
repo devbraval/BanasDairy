@@ -330,3 +330,38 @@ export const getHistoricalSensorReadings = async ({
 
     return { rows: dataRes.rows, total, limit, offset };
 };
+
+export const getSensorScaleOverrides = async () => {
+    const res = await pool.query(
+        `SELECT sensor_tag, min_scale, max_scale, updated_at
+         FROM plc_sensor_scales
+         ORDER BY sensor_tag ASC`
+    );
+    const out = {};
+    for (const r of res.rows) {
+        out[r.sensor_tag] = {
+            minScale: r.min_scale !== null && r.min_scale !== undefined ? Number(r.min_scale) : null,
+            maxScale: r.max_scale !== null && r.max_scale !== undefined ? Number(r.max_scale) : null,
+            updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : null
+        };
+    }
+    return out;
+};
+
+export const upsertSensorScaleOverride = async ({ tag, minScale = null, maxScale = null }) => {
+    await pool.query(
+        `INSERT INTO plc_sensor_scales (sensor_tag, min_scale, max_scale, updated_at)
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (sensor_tag) DO UPDATE SET
+             min_scale = EXCLUDED.min_scale,
+             max_scale = EXCLUDED.max_scale,
+             updated_at = NOW()`,
+        [tag, minScale, maxScale]
+    );
+    return getSensorScaleOverrides();
+};
+
+export const deleteSensorScaleOverride = async (tag) => {
+    await pool.query("DELETE FROM plc_sensor_scales WHERE sensor_tag = $1", [tag]);
+    return getSensorScaleOverrides();
+};

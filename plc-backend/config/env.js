@@ -29,6 +29,12 @@ const env = {
             process.env.FRONTEND_FILE ||
             "C:\\Users\\DELL\\Downloads\\Banas-Potato-3D-Digital-Twin-v34.html"
     },
+    auth: {
+        adminUsername: process.env.ADMIN_USERNAME || "admin",
+        adminPassword: process.env.ADMIN_PASSWORD || "",
+        tokenSecret: process.env.AUTH_SECRET || "",
+        tokenTtlMs: parsePositiveInt(process.env.AUTH_TOKEN_TTL_MS, 12 * 60 * 60 * 1000, 60000)
+    },
     plc: {
         host: process.env.PLC_IP,
         port: parsePositiveInt(process.env.PLC_PORT, 102, 1),

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ItemDialog, MessageDialog } from '../components/ItemDialog';
+import PlcTagsAdminPanel from '../components/PlcTagsAdminPanel';
 import { usePlc } from '../hooks/usePlc';
 import { configService } from '../services/configService';
 import {
@@ -326,6 +327,7 @@ export default function ConfigPage() {
             ['shift', 'Shifts'],
             ['units', 'Units'],
             ['rates', 'Plant Rates'],
+            ['tags', 'PLC Tags'],
           ].map(([k, lbl]) => (
             <button
               key={k}
@@ -1252,6 +1254,12 @@ export default function ConfigPage() {
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+
+        {tab === 'tags' && (
+          <div className="c12">
+            <PlcTagsAdminPanel onNotify={say} />
           </div>
         )}
       </div>

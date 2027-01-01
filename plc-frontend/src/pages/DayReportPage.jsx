@@ -1011,6 +1011,71 @@ export default function DayReportPage({ active }) {
               </div>
             </div>
           </div>
+
+          {Array.isArray(report.dynamicSensorSummary) && report.dynamicSensorSummary.length > 0 && (
+            <div className="g12">
+              <div className="card c12">
+                <div className="sh" style={{ marginBottom: 8 }}>
+                  <div>
+                    <h3>Dynamic PLC Sensor History Summary ({report.dynamicSensorSummary.length} tags)</h3>
+                    <div className="sub">
+                      Aggregated directly from PostgreSQL <code>plc_tag_readings</code> for the selected period (including newly added admin tags)
+                    </div>
+                  </div>
+                </div>
+                <div className="tw scroll" style={{ maxHeight: 320 }}>
+                  <table className="t">
+                    <thead>
+                      <tr>
+                        <th>Tag Key</th>
+                        <th>Sensor Name</th>
+                        <th>Section</th>
+                        <th>Address</th>
+                        <th className="r">Samples (Good / Bad)</th>
+                        <th className="r">Min</th>
+                        <th className="r">Avg</th>
+                        <th className="r">Max</th>
+                        <th className="r">Latest</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.dynamicSensorSummary.map((row) => (
+                        <tr key={row.tag_key}>
+                          <td><b>{row.tag_key}</b></td>
+                          <td>{row.name}</td>
+                          <td>{row.section}</td>
+                          <td className="num">{row.address || '—'}</td>
+                          <td className="r num">
+                            {row.sample_count} ({row.good_count} / {row.bad_count})
+                          </td>
+                          <td className="r num">
+                            {row.min_val != null ? `${Number(row.min_val).toFixed(2)} ${row.unit}` : '—'}
+                          </td>
+                          <td className="r num">
+                            {row.avg_val != null ? `${Number(row.avg_val).toFixed(2)} ${row.unit}` : '—'}
+                          </td>
+                          <td className="r num">
+                            {row.max_val != null ? `${Number(row.max_val).toFixed(2)} ${row.unit}` : '—'}
+                          </td>
+                          <td className="r num">
+                            {row.latest_quality !== 'GOOD'
+                              ? 'Bad Quality'
+                              : row.latest_bool !== null && row.latest_bool !== undefined
+                                ? row.latest_bool
+                                  ? 'TRUE'
+                                  : 'FALSE'
+                                : row.latest_num != null
+                                  ? `${Number(row.latest_num).toFixed(2)} ${row.unit}`
+                                  : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
 

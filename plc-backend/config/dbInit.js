@@ -1,5 +1,5 @@
 import pool from "./db.js";
-import { CSV_SENSOR_TAGS } from "./csvTagLoader.js";
+import { CSV_SENSOR_TAGS, enrichCatalogTag } from "./csvTagLoader.js";
 
 const BUILTIN_UNITS = [
     ["mass", "kg", 1],
@@ -200,8 +200,49 @@ export const initializeSchema = async () => {
             instrument TEXT NOT NULL DEFAULT '',
             description TEXT NOT NULL DEFAULT '',
             hmi_logged BOOLEAN NOT NULL DEFAULT false,
+            display_name TEXT,
+            section TEXT NOT NULL DEFAULT 'other',
+            enabled BOOLEAN NOT NULL DEFAULT true,
+            simulation_enabled BOOLEAN NOT NULL DEFAULT false,
+            simulation_address TEXT,
+            min_scale DOUBLE PRECISION,
+            max_scale DOUBLE PRECISION,
+            decimal_places INTEGER NOT NULL DEFAULT 2,
+            sort_order INTEGER NOT NULL DEFAULT 100,
+            scale_raw_max DOUBLE PRECISION,
+            is_builtin BOOLEAN NOT NULL DEFAULT true,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS display_name TEXT;
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS section TEXT NOT NULL DEFAULT 'other';
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT true;
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS simulation_enabled BOOLEAN NOT NULL DEFAULT false;
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS simulation_address TEXT;
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS min_scale DOUBLE PRECISION;
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS max_scale DOUBLE PRECISION;
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS decimal_places INTEGER NOT NULL DEFAULT 2;
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 100;
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS scale_raw_max DOUBLE PRECISION;
+        ALTER TABLE plc_sensor_tags ADD COLUMN IF NOT EXISTS is_builtin BOOLEAN NOT NULL DEFAULT true;
+
+        CREATE TABLE IF NOT EXISTS plc_tag_readings (
+            id BIGSERIAL PRIMARY KEY,
+            tag_key TEXT NOT NULL,
+            value_num DOUBLE PRECISION,
+            value_bool BOOLEAN,
+            value_text TEXT,
+            quality TEXT NOT NULL DEFAULT 'GOOD',
+            unit TEXT NOT NULL DEFAULT '',
+            tag_source TEXT NOT NULL DEFAULT 'sensors',
+            recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_plc_tag_readings_tag_time
+        ON plc_tag_readings (tag_key, recorded_at DESC);
+
+        CREATE INDEX IF NOT EXISTS idx_plc_tag_readings_recorded_at
+        ON plc_tag_readings (recorded_at DESC);
 
         CREATE TABLE IF NOT EXISTS plc_sensor_readings (
             id BIGSERIAL PRIMARY KEY,
@@ -281,21 +322,41 @@ export const initializeSchema = async () => {
         );
     `);
 
-    for (const tag of CSV_SENSOR_TAGS) {
+    for (const rawTag of CSV_SENSOR_TAGS) {
+        const tag = enrichCatalogTag(rawTag);
         await pool.query(
-            `INSERT INTO plc_sensor_tags (tag_name, tag_key, s7_address, tia_address, data_type, category, unit, instrument, description, hmi_logged, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+            `INSERT INTO plc_sensor_tags (
+                tag_name, tag_key, s7_address, tia_address, data_type, category, unit,
+                instrument, description, hmi_logged, display_name, section, enabled,
+                simulation_enabled, simulation_address, min_scale, max_scale,
+                decimal_places, sort_order, scale_raw_max, is_builtin, updated_at
+             )
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, NOW())
              ON CONFLICT (tag_name) DO UPDATE SET
-                 tag_key = EXCLUDED.tag_key,
-                 s7_address = EXCLUDED.s7_address,
-                 tia_address = EXCLUDED.tia_address,
-                 data_type = EXCLUDED.data_type,
-                 category = EXCLUDED.category,
-                 unit = EXCLUDED.unit,
-                 instrument = EXCLUDED.instrument,
-                 description = EXCLUDED.description,
-                 hmi_logged = EXCLUDED.hmi_logged,
-                 updated_at = NOW()`,
+                display_name = COALESCE(plc_sensor_tags.display_name, EXCLUDED.display_name),
+                section = CASE
+                    WHEN plc_sensor_tags.section IS NULL OR plc_sensor_tags.section = '' OR plc_sensor_tags.section = 'other'
+                    THEN EXCLUDED.section
+                    ELSE plc_sensor_tags.section
+                END,
+                unit = CASE WHEN plc_sensor_tags.unit = '' THEN EXCLUDED.unit ELSE plc_sensor_tags.unit END,
+                simulation_enabled = CASE
+                    WHEN plc_sensor_tags.simulation_address IS NULL AND EXCLUDED.simulation_enabled = true
+                    THEN true
+                    ELSE plc_sensor_tags.simulation_enabled
+                END,
+                simulation_address = COALESCE(plc_sensor_tags.simulation_address, EXCLUDED.simulation_address),
+                min_scale = COALESCE(plc_sensor_tags.min_scale, EXCLUDED.min_scale),
+                max_scale = COALESCE(plc_sensor_tags.max_scale, EXCLUDED.max_scale),
+                decimal_places = CASE
+                    WHEN plc_sensor_tags.display_name IS NULL THEN EXCLUDED.decimal_places
+                    ELSE plc_sensor_tags.decimal_places
+                END,
+                sort_order = CASE
+                    WHEN plc_sensor_tags.display_name IS NULL THEN EXCLUDED.sort_order
+                    ELSE plc_sensor_tags.sort_order
+                END,
+                scale_raw_max = COALESCE(plc_sensor_tags.scale_raw_max, EXCLUDED.scale_raw_max)`,
             [
                 tag.tagName,
                 tag.key,
@@ -306,7 +367,18 @@ export const initializeSchema = async () => {
                 tag.unit || "",
                 tag.instrument || "",
                 tag.description || "",
-                Boolean(tag.hmiLogged)
+                Boolean(tag.hmiLogged),
+                tag.displayName,
+                tag.section,
+                Boolean(tag.enabled),
+                Boolean(tag.simulationEnabled),
+                tag.simulationAddress,
+                tag.minScale,
+                tag.maxScale,
+                tag.decimalPlaces,
+                tag.sortOrder,
+                tag.scaleRawMax,
+                Boolean(tag.isBuiltin)
             ]
         );
     }

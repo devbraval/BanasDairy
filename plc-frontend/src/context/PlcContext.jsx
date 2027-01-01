@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { plcService } from '../services/plcService';
+import { getStoredAdminToken, setStoredAdminToken } from '../services/api';
 import { configService } from '../services/configService';
 import { entriesService } from '../services/entriesService';
 import { createPlcSocket } from '../services/socketService';
@@ -45,6 +46,9 @@ export function PlcProvider({ children }) {
   const [docs, setDocs] = useState([]);
   const [quickEntries, setQuickEntries] = useState([]);
   const [sensorScales, setSensorScales] = useState({});
+  const [tagCatalog, setTagCatalog] = useState([]);
+  const [tagSource, setTagSource] = useState('sensors');
+  const [adminUser, setAdminUser] = useState(null);
 
   const applyConfigPayload = useCallback((payload, allItemsList = null) => {
     if (!payload) return;
@@ -131,6 +135,44 @@ export function PlcProvider({ children }) {
     setSensorScales(res.data && typeof res.data === 'object' ? res.data : {});
   }, []);
 
+  const refreshTags = useCallback(async () => {
+    const res = await plcService.getTags();
+    setTagCatalog(Array.isArray(res.data) ? res.data : []);
+    if (res.tagSource) setTagSource(res.tagSource);
+  }, []);
+
+  const refreshAdminSession = useCallback(async () => {
+    if (!getStoredAdminToken()) {
+      setAdminUser(null);
+      return;
+    }
+    try {
+      const res = await plcService.getAdminMe();
+      if (res?.authenticated && res?.user) {
+        setAdminUser(res.user);
+      } else {
+        setStoredAdminToken('');
+        setAdminUser(null);
+      }
+    } catch {
+      setAdminUser(null);
+    }
+  }, []);
+
+  const loginAdmin = useCallback(async (username, password) => {
+    const res = await plcService.loginAdmin(username, password);
+    if (res?.token) {
+      setStoredAdminToken(res.token);
+      setAdminUser(res.user || { username, role: 'admin' });
+    }
+    return res;
+  }, []);
+
+  const logoutAdmin = useCallback(() => {
+    setStoredAdminToken('');
+    setAdminUser(null);
+  }, []);
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -142,6 +184,8 @@ export function PlcProvider({ children }) {
           refreshEntries(),
           refreshQuickEntries(),
           refreshSensorScales(),
+          refreshTags(),
+          refreshAdminSession(),
         ]);
         if (active) setError(null);
       } catch (err) {
@@ -161,6 +205,7 @@ export function PlcProvider({ children }) {
         refreshEntries().catch(() => {});
         refreshQuickEntries().catch(() => {});
         refreshSensorScales().catch(() => {});
+        refreshTags().catch(() => {});
       },
       onDisconnect: () => {
         if (!active) return;
@@ -213,6 +258,10 @@ export function PlcProvider({ children }) {
         if (!active) return;
         if (map && typeof map === 'object') setSensorScales(map);
       },
+      onTagsUpdated: (catalog) => {
+        if (!active) return;
+        if (Array.isArray(catalog)) setTagCatalog(catalog);
+      },
     });
 
     const fallbackTimer = setInterval(() => {
@@ -226,7 +275,7 @@ export function PlcProvider({ children }) {
       clearInterval(fallbackTimer);
       socket.disconnect();
     };
-  }, [refreshConfig, refreshEntries, refreshQuickEntries, refreshStatusAndLive]);
+  }, [refreshConfig, refreshEntries, refreshQuickEntries, refreshStatusAndLive, refreshSensorScales, refreshTags, refreshAdminSession]);
 
   const alarms = useMemo(() => {
     const list = [];
@@ -352,6 +401,12 @@ export function PlcProvider({ children }) {
     sensorScales,
     setSensorScales,
     refreshSensorScales,
+    tagCatalog,
+    tagSource,
+    refreshTags,
+    adminUser,
+    loginAdmin,
+    logoutAdmin,
   };
 
   return <PlcContext.Provider value={value}>{children}</PlcContext.Provider>;

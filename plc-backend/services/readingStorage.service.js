@@ -365,3 +365,156 @@ export const deleteSensorScaleOverride = async (tag) => {
     await pool.query("DELETE FROM plc_sensor_scales WHERE sensor_tag = $1", [tag]);
     return getSensorScaleOverrides();
 };
+
+/* ---------- DYNAMIC NORMALIZED TAG READINGS (`plc_tag_readings`) ---------- */
+
+export const insertDynamicTagReadings = async (
+    readingsMap = {},
+    recordedAt = new Date(),
+    tagSource = "sensors"
+) => {
+    const entries = Object.values(readingsMap || {});
+    if (entries.length === 0) {
+        return { inserted: 0 };
+    }
+
+    const keys = [];
+    const numVals = [];
+    const boolVals = [];
+    const textVals = [];
+    const qualities = [];
+    const units = [];
+
+    for (const r of entries) {
+        const isGood = r.quality === "GOOD";
+        let vNum = null;
+        let vBool = null;
+        let vText = null;
+
+        if (isGood && r.value !== null && r.value !== undefined) {
+            if (typeof r.value === "boolean") {
+                vBool = r.value;
+            } else if (typeof r.value === "number" && Number.isFinite(r.value)) {
+                vNum = r.value;
+            } else {
+                vText = String(r.value);
+            }
+        }
+
+        keys.push(String(r.key || r.tagName || ""));
+        numVals.push(vNum);
+        boolVals.push(vBool);
+        textVals.push(vText);
+        qualities.push(isGood ? "GOOD" : "BAD");
+        units.push(String(r.unit || ""));
+    }
+
+    const res = await pool.query(
+        `INSERT INTO plc_tag_readings (tag_key, value_num, value_bool, value_text, quality, unit, tag_source, recorded_at)
+         SELECT t.tag_key, t.value_num, t.value_bool, t.value_text, t.quality, t.unit, $7, $8
+         FROM UNNEST(
+             $1::text[],
+             $2::double precision[],
+             $3::boolean[],
+             $4::text[],
+             $5::text[],
+             $6::text[]
+         ) AS t(tag_key, value_num, value_bool, value_text, quality, unit)`,
+        [keys, numVals, boolVals, textVals, qualities, units, String(tagSource || "sensors"), recordedAt]
+    );
+
+    return { inserted: res.rowCount || entries.length };
+};
+
+export const getHistoricalTagReadings = async ({
+    tagKey = null,
+    from = null,
+    to = null,
+    limit = 100,
+    offset = 0,
+    order = "DESC"
+} = {}) => {
+    const conds = [];
+    const params = [];
+
+    if (tagKey) {
+        params.push(String(tagKey).trim().toUpperCase());
+        conds.push(`r.tag_key = $${params.length}`);
+    }
+    if (from) {
+        params.push(from);
+        conds.push(`r.recorded_at >= $${params.length}`);
+    }
+    if (to) {
+        params.push(to);
+        conds.push(`r.recorded_at <= $${params.length}`);
+    }
+
+    const whereClause = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
+    const sortDir = String(order).toUpperCase() === "ASC" ? "ASC" : "DESC";
+
+    const countRes = await pool.query(
+        `SELECT COUNT(*)::int AS total FROM plc_tag_readings r ${whereClause}`,
+        params
+    );
+    const total = countRes.rows[0]?.total ?? 0;
+
+    const dataParams = [...params, limit, offset];
+    const dataRes = await pool.query(
+        `SELECT
+            r.id, r.tag_key, r.value_num, r.value_bool, r.value_text,
+            r.quality, r.unit, r.tag_source, r.recorded_at,
+            COALESCE(t.display_name, t.description, r.tag_key) AS display_name,
+            t.category, t.section, t.s7_address
+         FROM plc_tag_readings r
+         LEFT JOIN plc_sensor_tags t ON t.tag_name = r.tag_key OR UPPER(t.tag_key) = r.tag_key
+         ${whereClause}
+         ORDER BY r.recorded_at ${sortDir}, r.id ${sortDir}
+         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        dataParams
+    );
+
+    return { rows: dataRes.rows, total, limit, offset };
+};
+
+export const getDynamicTagSummary = async ({ from, to } = {}) => {
+    const conds = [];
+    const params = [];
+    if (from) {
+        params.push(from);
+        conds.push(`r.recorded_at >= $${params.length}`);
+    }
+    if (to) {
+        params.push(to);
+        conds.push(`r.recorded_at < $${params.length}`);
+    }
+    const whereClause = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
+
+    const res = await pool.query(
+        `SELECT
+            r.tag_key,
+            COALESCE(MAX(t.display_name), MAX(t.description), r.tag_key) AS name,
+            COALESCE(NULLIF(MAX(t.unit), ''), MAX(r.unit), '') AS unit,
+            COALESCE(MAX(t.category), 'other') AS category,
+            COALESCE(MAX(t.section), 'other') AS section,
+            MAX(t.s7_address) AS address,
+            MAX(t.data_type) AS data_type,
+            COUNT(*)::int AS sample_count,
+            COUNT(*) FILTER (WHERE r.quality = 'GOOD')::int AS good_count,
+            COUNT(*) FILTER (WHERE r.quality <> 'GOOD')::int AS bad_count,
+            MIN(r.value_num)::double precision AS min_val,
+            AVG(r.value_num)::double precision AS avg_val,
+            MAX(r.value_num)::double precision AS max_val,
+            (ARRAY_AGG(r.value_num ORDER BY r.recorded_at DESC, r.id DESC))[1]::double precision AS latest_num,
+            (ARRAY_AGG(r.value_bool ORDER BY r.recorded_at DESC, r.id DESC))[1] AS latest_bool,
+            (ARRAY_AGG(r.quality ORDER BY r.recorded_at DESC, r.id DESC))[1] AS latest_quality,
+            MAX(r.recorded_at) AS last_recorded_at
+         FROM plc_tag_readings r
+         LEFT JOIN plc_sensor_tags t ON t.tag_name = r.tag_key OR UPPER(t.tag_key) = r.tag_key
+         ${whereClause}
+         GROUP BY r.tag_key
+         ORDER BY COALESCE(MAX(t.sort_order), 100) ASC, r.tag_key ASC`,
+        params
+    );
+    return res.rows;
+};

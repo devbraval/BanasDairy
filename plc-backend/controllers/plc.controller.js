@@ -1,13 +1,23 @@
 import { checkDBHealth } from "../config/db.js";
 import env from "../config/env.js";
-import { CSV_SENSOR_TAGS } from "../config/csvTagLoader.js";
 import { getActivePlcVariables } from "../config/plc.js";
 import { PLC_VARIABLES } from "../config/plcVariables.js";
 import pollingService from "../services/polling.service.js";
 import {
+    createDynamicTag,
+    deleteDynamicTag,
+    DEFAULT_SECTIONS,
+    getTagCatalogForMode,
+    getTagCatalogSync,
+    loadTagCatalog,
+    SUPPORTED_DATA_TYPES,
+    updateDynamicTag
+} from "../services/sensorConfig.service.js";
+import {
     deleteSensorScaleOverride,
     getHistoricalReadings,
     getHistoricalSensorReadings,
+    getHistoricalTagReadings,
     getReadingStatistics,
     getRecentPlcEvents,
     getSensorScaleOverrides,
@@ -105,13 +115,109 @@ export const getStatus = async (_req, res, next) => {
 };
 
 export const getVariables = (_req, res) => {
+    const allTags = getTagCatalogSync();
     res.status(200).json({
         success: true,
         tagSource: env.plc.tagSource,
         data: env.plc.tagSource === "legacy" ? PLC_VARIABLES : getActivePlcVariables(),
-        sensorsCount: CSV_SENSOR_TAGS.length,
-        sensors: CSV_SENSOR_TAGS
+        sensorsCount: allTags.length,
+        sensors: allTags
     });
+};
+
+export const getDynamicTags = async (_req, res, next) => {
+    try {
+        await loadTagCatalog();
+        const catalog = getTagCatalogForMode(env.plc.tagSource);
+        res.status(200).json({
+            success: true,
+            tagSource: env.plc.tagSource,
+            data: catalog,
+            sections: DEFAULT_SECTIONS,
+            dataTypes: SUPPORTED_DATA_TYPES
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const postDynamicTag = async (req, res, next) => {
+    try {
+        const created = await createDynamicTag(req.body);
+        const catalog = await pollingService.reloadTags();
+        res.status(201).json({ success: true, data: created, catalog });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const putDynamicTag = async (req, res, next) => {
+    try {
+        const updated = await updateDynamicTag(req.params.key, req.body);
+        const catalog = await pollingService.reloadTags();
+        res.status(200).json({ success: true, data: updated, catalog });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const patchToggleDynamicTag = async (req, res, next) => {
+    try {
+        const patch = {};
+        if (req.body?.enabled !== undefined) patch.enabled = Boolean(req.body.enabled);
+        if (req.body?.simulationEnabled !== undefined) {
+            patch.simulationEnabled = Boolean(req.body.simulationEnabled);
+        }
+        const updated = await updateDynamicTag(req.params.key, patch);
+        const catalog = await pollingService.reloadTags();
+        res.status(200).json({ success: true, data: updated, catalog });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const removeDynamicTag = async (req, res, next) => {
+    try {
+        const result = await deleteDynamicTag(req.params.key);
+        const catalog = await pollingService.reloadTags();
+        res.status(200).json({ success: true, data: result, catalog });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const postReloadTags = async (_req, res, next) => {
+    try {
+        const catalog = await pollingService.reloadTags();
+        res.status(200).json({
+            success: true,
+            tagSource: env.plc.tagSource,
+            data: catalog
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getTagHistory = async (req, res, next) => {
+    try {
+        const tagKey = req.query.tagKey ? String(req.query.tagKey) : null;
+        const result = await getHistoricalTagReadings({
+            ...(req.validatedQuery || {}),
+            tagKey
+        });
+        res.status(200).json({
+            success: true,
+            data: result.rows,
+            pagination: {
+                total: result.total,
+                limit: result.limit,
+                offset: result.offset
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
 };
 
 export const getSensorTags = async (_req, res, next) => {

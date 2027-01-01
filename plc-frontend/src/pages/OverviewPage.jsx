@@ -2,6 +2,12 @@ import React, { useMemo, useState } from 'react';
 import ScadaDiagrams2D from '../components/ScadaDiagrams2D';
 import { usePlc } from '../hooks/usePlc';
 import { plcService } from '../services/plcService';
+import {
+  EXTRA_ACCENTS,
+  KNOWN_SECTION_META,
+  canonicalizeTagKey,
+  formatSectionTitle,
+} from '../utils/tagUtils';
 
 function fmtNum(val, dec = 2) {
   if (val === null || val === undefined || !Number.isFinite(Number(val))) {
@@ -18,116 +24,106 @@ function fmtScale(val) {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
-const COL_1 = [
-  {
-    key: 'steam',
-    shortLabel: 'Steam',
-    title: 'Steam Network & Condensate',
-    accent: '#e0533d',
-    rows: [
-      { tag: 'TT-05', desc: 'Steam Line Main Header Temp', scl: 'TT_05SCL', sch: 'TT_05SCH', valKey: 'tt_05_c', src: 'scaled', flt: 'TT_05_FLT', unit: '°C', dec: 1 },
-      { tag: 'PT-05', desc: 'Steam Main Header Pressure', scl: 'PT_05SCL', sch: 'PT_05SCH', valKey: 'pt_05_bar', src: 'scaled', flt: 'PT_05_FLT', unit: 'Bar', dec: 2 },
-      { tag: 'PT-06', desc: 'Steam Accumulator Pressure', scl: 'PT_06SCL', sch: 'PT_06SCH', valKey: 'pt_06_bar', src: 'scaled', flt: 'PT_06_FLT', unit: 'Bar', dec: 2 },
-      { tag: 'PT-07', desc: 'FF Dryer Steam Pressure', scl: 'PT_07SCL', sch: 'PT_07SCH', valKey: 'pt_07_bar', src: 'scaled', flt: 'PT_07_FLT', unit: 'Bar', dec: 2 },
-      { tag: 'PT-09', desc: 'Blancher / Cooker Steam Pressure', scl: 'PT_09SCL', sch: 'PT_09SCH', valKey: 'pt_09_bar', src: 'scaled', flt: 'PT_09_FLT', unit: 'Bar', dec: 2 },
-      { tag: 'PT-10', desc: 'Fryer Blancher Steam Pressure', scl: 'PT_10SCL', sch: 'PT_10SCH', valKey: 'pt_10_bar', src: 'scaled', flt: 'PT_10_FLT', unit: 'Bar', dec: 2 },
-      { tag: 'FT-01', desc: 'HP Steam Line Flow', scl: 'FT_01SCL', sch: 'FT_01SCH', valKey: 'ft1_sai', src: 'values', flt: 'FT_01_FLT', unit: 'kg/hr', dec: 0 },
-      { tag: 'FT-02', desc: 'Condensate Line Flow', scl: 'FT_02SCL', sch: 'FT_02SCH', valKey: 'ft2_sai', src: 'values', flt: 'FT_02_FLT', unit: 'Ltr/hr', dec: 0 },
-    ],
-  },
-  {
-    key: 'hotwater',
-    shortLabel: 'HOT WATER SYSTEM',
-    title: 'Hot Water System',
-    accent: '#f08a24',
-    rows: [
-      { tag: 'TT-06', desc: 'PHE Outlet Temperature', scl: 'TT_06SCL', sch: 'TT_06SCH', valKey: 'tt_06_c', src: 'scaled', flt: 'TT_06_FLT', unit: '°C', dec: 1 },
-    ],
-  },
+const DEFAULT_DIAGRAM_TABS = [
+  { key: 'compressor_air', diagramKey: 'compressor', label: 'COMPRESSOR AIR' },
+  { key: 'hot_water', diagramKey: 'hotwater', label: 'HOT WATER SYSTEM' },
+  { key: 'filtrate_water', diagramKey: 'filtrate', label: 'FILTERATE WATER' },
+  { key: 'soft_water', diagramKey: 'softwater', label: 'SOFT WATER' },
+  { key: 'peelwaste', diagramKey: 'peelwaste', label: 'PEEL WEAST PIPE LINE' },
+  { key: 'chilled_water', diagramKey: 'chilled', label: 'CHILLED WATER' },
+  { key: 'vegetable_oil', diagramKey: 'oil', label: 'VEGITABLE OIL PIPE' },
 ];
 
-const COL_2 = [
-  {
-    key: 'filtrate',
-    shortLabel: 'FILTERATE WATER',
-    title: 'Filterate Water',
-    accent: '#20a37a',
-    rows: [
-      { tag: 'TT-01', desc: 'Filtrate Header Temperature', scl: 'TT_01SCL', sch: 'TT_01SCH', valKey: 'tt_01_c', src: 'scaled', flt: 'TT_01_FLT', unit: '°C', dec: 1 },
-      { tag: 'PT-01', desc: 'Filtrate Header Pressure', scl: 'PT_01SCL', sch: 'PT_01SCH', valKey: 'pt_01_bar', src: 'scaled', flt: 'PT_01_FLT', unit: 'Bar', dec: 2 },
-      { tag: 'FT-03', desc: 'Raw Water Flow', scl: 'FT_03SCL', sch: 'FT_03SCH', valKey: 'ft3_sai', src: 'values', flt: 'FT_03_FLT', unit: 'm³/h', dec: 2 },
-    ],
-  },
-  {
-    key: 'softwater',
-    shortLabel: 'SOFT WATER',
-    title: 'Soft Water System',
-    accent: '#1aa3e8',
-    rows: [
-      { tag: 'TT-02', desc: 'Soft Water Temperature', scl: 'TT_02SCL', sch: 'TT_02SCH', valKey: 'tt_02_c', src: 'scaled', flt: 'TT_02_FLT', unit: '°C', dec: 1 },
-      { tag: 'PT-02', desc: 'Soft Water Pressure', scl: 'PT_02SCL', sch: 'PT_02SCH', valKey: 'pt_02_bar', src: 'scaled', flt: 'PT_02_FLT', unit: 'Bar', dec: 2 },
-      { tag: 'FT-04', desc: 'Soft Water Flow', scl: 'FT_04SCL', sch: 'FT_04SCH', valKey: 'ft4_sai', src: 'values', flt: 'FT_04_FLT', unit: 'm³/h', dec: 2 },
-    ],
-  },
-  {
-    key: 'compressor',
-    shortLabel: 'COMPRESSOR AIR',
-    title: 'Compressor Air',
-    accent: '#64748b',
-    rows: [
-      { tag: 'PT-04', desc: 'Air Line Header Pressure', scl: 'PT_04SCL', sch: 'PT_04SCH', valKey: 'pt_04_bar', src: 'scaled', flt: 'PT_04_FLT', unit: 'Bar', dec: 2 },
-      { tag: 'FT-06', desc: 'Air Line Flow', scl: 'FT_06SCL', sch: 'FT_06SCH', valKey: 'ft6_sai', src: 'values', flt: 'FT_06_FLT', unit: 'Nm³/h', dec: 1 },
-    ],
-  },
-];
+const HIDDEN_OVERVIEW_CATEGORIES = new Set([
+  'fault',
+  'scaling',
+  'flow_raw',
+  'flow_total',
+  'pid',
+]);
 
-const COL_3 = [
-  {
-    key: 'chilled',
-    shortLabel: 'CHILLED WATER',
-    title: 'Chilled Water',
-    accent: '#2f80ed',
-    rows: [
-      { tag: 'TT-03', desc: 'Chilled Water Header Temp', scl: 'TT_03SCL', sch: 'TT_03SCH', valKey: 'tt_03_c', src: 'scaled', flt: 'TT_03_FLT', unit: '°C', dec: 1 },
-      { tag: 'TT-04', desc: 'Retrograder Header Temp', scl: 'TT_04SCL', sch: 'TT_04SCH', valKey: 'tt_04_c', src: 'scaled', flt: 'TT_04_FLT', unit: '°C', dec: 1 },
-      { tag: 'PT-03', desc: 'Chilled Water Pressure', scl: 'PT_03SCL', sch: 'PT_03SCH', valKey: 'pt_03_bar', src: 'scaled', flt: 'PT_03_FLT', unit: 'Bar', dec: 2 },
-      { tag: 'FT-07', desc: 'Chilled Water Flow', scl: 'FT_07SCL', sch: 'FT_07SCH', valKey: 'ft7_sai', src: 'values', flt: 'FT_07_FLT', unit: 'm³/h', dec: 2 },
-      { tag: 'FT-05', desc: 'RO Water Flow', scl: 'FT_05SCL', sch: 'FT_05SCH', valKey: 'ft5_sai', src: 'values', flt: 'FT_05_FLT', unit: 'm³/h', dec: 2 },
-    ],
-  },
-  {
-    key: 'oil',
-    shortLabel: 'VEGITABLE OIL PIPE',
-    title: 'Vegitable Oil Pipe',
-    accent: '#e2b012',
-    rows: [
-      { tag: 'TT-07', desc: 'Oil Tank Temp (FF Line)', scl: 'TT_07SCL', sch: 'TT_07SCH', valKey: 'tt_07_c', src: 'scaled', flt: 'TT_07_FLT', unit: '°C', dec: 1 },
-      { tag: 'TT-08', desc: 'Oil Tank Temp (SP Line)', scl: 'TT_08SCL', sch: 'TT_08SCH', valKey: 'tt_08_c', src: 'scaled', flt: 'TT_08_FLT', unit: '°C', dec: 1 },
-      { tag: 'FT-08', desc: 'Veg Oil Flow (FF Line)', scl: 'FT_08SCL', sch: 'FT_08SCH', valKey: 'ft8_sai', src: 'values', flt: 'FT_08_FLT', unit: 'm³/h', dec: 4 },
-      { tag: 'FT-09', desc: 'Veg Oil Flow (SP Line)', scl: 'FT_09SCL', sch: 'FT_09SCH', valKey: 'ft9_sai', src: 'values', flt: 'FT_09_FLT', unit: 'm³/h', dec: 4 },
-    ],
-  },
-];
+const HIDDEN_OVERVIEW_SECTIONS = new Set([
+  'power_meter',
+  'diagnostics',
+  'scaling',
+  'flow_aux',
+  'pressure_aux',
+  'pid',
+  'other',
+]);
 
-const ALL_COLUMNS = [COL_1, COL_2, COL_3];
-const ALL_SECTIONS = [...COL_1, ...COL_2, ...COL_3];
+function resolveTagReadingValue(tag, live, scaling, sensorScales) {
+  const canon = canonicalizeTagKey(tag.canonicalKey || tag.key || tag.tagName);
+  const instCanon = canonicalizeTagKey(tag.instrument || tag.tagName);
+  const readings = live?.readings || live?.sensors?.readings || null;
+  const scaled = live?.sensors?.scaled || {};
+  const values = live?.sensors?.values || {};
+  const faults = live?.sensors?.faults || {};
 
-const DIAGRAM_TABS = [
-  { key: 'compressor', label: 'COMPRESSOR AIR' },
-  { key: 'hotwater', label: 'HOT WATER SYSTEM' },
-  { key: 'filtrate', label: 'FILTERATE WATER' },
-  { key: 'softwater', label: 'SOFT WATER' },
-  { key: 'peelwaste', label: 'PEEL WEAST PIPE LINE' },
-  { key: 'chilled', label: 'CHILLED WATER' },
-  { key: 'oil', label: 'VEGITABLE OIL PIPE' },
-];
+  const entry = readings?.[canon] || null;
+  const override =
+    sensorScales?.[canon] ||
+    sensorScales?.[instCanon] ||
+    sensorScales?.[canon.replace('_', '-')] ||
+    null;
 
-function SensorSectionCard({
+  const minDisplay =
+    override?.minScale != null
+      ? override.minScale
+      : entry?.min != null
+        ? entry.min
+        : scaling?.[`${instCanon}SCL`] ??
+          scaling?.[`${canon}SCL`] ??
+          tag.minScale ??
+          null;
+
+  const maxDisplay =
+    override?.maxScale != null
+      ? override.maxScale
+      : entry?.max != null
+        ? entry.max
+        : scaling?.[`${instCanon}SCH`] ??
+          scaling?.[`${canon}SCH`] ??
+          tag.maxScale ??
+          null;
+
+  let rawAct = null;
+  let quality = null;
+
+  if (entry) {
+    rawAct = entry.value;
+    quality = entry.quality;
+  } else {
+    const lk = (tag.tagKey || canon.toLowerCase());
+    if (/^TT_\d+$/i.test(canon) && scaled[`${canon.toLowerCase()}_c`] !== undefined) {
+      rawAct = scaled[`${canon.toLowerCase()}_c`];
+    } else if (/^PT_\d+$/i.test(canon) && scaled[`${canon.toLowerCase()}_bar`] !== undefined) {
+      rawAct = scaled[`${canon.toLowerCase()}_bar`];
+    } else if (values[lk] !== undefined) {
+      rawAct = values[lk];
+    }
+    quality = rawAct !== null && rawAct !== undefined ? 'GOOD' : null;
+  }
+
+  const isFault = Boolean(
+    entry?.fault || faults[`${instCanon}_FLT`] || faults[`${canon}_FLT`]
+  );
+
+  return {
+    canon,
+    override,
+    minDisplay,
+    maxDisplay,
+    rawAct,
+    quality,
+    isFault,
+  };
+}
+
+function DynamicSectionCard({
   section,
-  scaled,
-  values,
+  live,
   scaling,
-  faults,
   sensorScales,
   editingTag,
   focusField,
@@ -141,23 +137,11 @@ function SensorSectionCard({
   onResetScale,
   onCancelEdit,
 }) {
-  const getScale = (tagName) => {
-    if (!tagName) return null;
-    if (scaling && scaling[tagName] !== undefined) return scaling[tagName];
-    const lk = tagName.toLowerCase();
-    return values && values[lk] !== undefined ? values[lk] : null;
-  };
-
-  const toDbTag = (tagLabel) => tagLabel.replace('-', '_').toUpperCase();
-
   return (
-    <div
-      className="ov-card"
-      style={{ borderTop: `3px solid ${section.accent}` }}
-    >
+    <div className="ov-card" style={{ borderTop: `3px solid ${section.accent}` }}>
       <div className="ov-card-hd">
         <span className="ov-dot" style={{ background: section.accent }} />
-        <h3>{section.title}</h3>
+        <h3>{section.label}</h3>
       </div>
 
       <table className="ov-tbl">
@@ -166,27 +150,35 @@ function SensorSectionCard({
             <th>Sensor</th>
             <th className="r" style={{ width: 66 }}>Min</th>
             <th className="r" style={{ width: 66 }}>Max</th>
-            <th className="r" style={{ width: 112 }}>Actual Value</th>
+            <th className="r" style={{ width: 120 }}>Actual Value</th>
           </tr>
         </thead>
         <tbody>
-          {section.rows.map((r, idx) => {
-            const dbTag = toDbTag(r.tag);
-            const override = sensorScales?.[dbTag] || null;
-            const minDisplay =
-              override?.minScale != null ? override.minScale : getScale(r.scl);
-            const maxDisplay =
-              override?.maxScale != null ? override.maxScale : getScale(r.sch);
+          {section.tags.map((tag, idx) => {
+            const {
+              canon,
+              override,
+              minDisplay,
+              maxDisplay,
+              rawAct,
+              quality,
+              isFault,
+            } = resolveTagReadingValue(tag, live, scaling, sensorScales);
+
+            const isBool = String(tag.dataType || '').toUpperCase() === 'BOOL';
+            const dec = Number.isInteger(tag.decimalPlaces) ? tag.decimalPlaces : 2;
             const isCustom =
               override && (override.minScale != null || override.maxScale != null);
-            const isEditing = editingTag === dbTag;
+            const isEditing = editingTag === canon;
 
-            const rawAct =
-              r.src === 'scaled' ? scaled?.[r.valKey] : values?.[r.valKey];
-            const actText = fmtNum(rawAct, r.dec);
-            const isUnavail = actText === '—';
-            const isFault = Boolean(faults?.[r.flt]);
-            const actNum = !isUnavail ? Number(rawAct) : null;
+            const isBadQuality = Boolean(live && quality === 'BAD');
+            const isNoData =
+              !isBadQuality &&
+              (rawAct === null ||
+                rawAct === undefined ||
+                (!isBool && typeof rawAct !== 'string' && !Number.isFinite(Number(rawAct))));
+
+            const actNum = !isNoData && !isBadQuality && !isBool && typeof rawAct !== 'string' ? Number(rawAct) : null;
             const isBelowMin =
               actNum !== null &&
               minDisplay !== null &&
@@ -199,36 +191,49 @@ function SensorSectionCard({
               maxDisplay !== undefined &&
               Number.isFinite(Number(maxDisplay)) &&
               actNum > Number(maxDisplay);
-            const isRowErr = isFault || isBelowMin || isAboveMax;
+            const isRowErr = isFault || isBadQuality || isBelowMin || isAboveMax;
+
+            const displayValue = isBool
+              ? rawAct
+                ? 'TRUE'
+                : 'FALSE'
+              : typeof rawAct === 'string'
+                ? rawAct
+                : fmtNum(rawAct, dec);
 
             return (
               <tr
-                key={r.tag}
+                key={canon}
                 className={isRowErr ? 'ov-row-err' : idx % 2 === 1 ? 'ov-row-alt' : ''}
               >
                 <td>
                   <div className="ov-name">
-                    <span>{r.desc}</span>
-                    <span className="ov-tag">{r.tag}</span>
+                    <span>{tag.name}</span>
+                    <span className="ov-tag" title={`PLC: ${tag.activeAddress || tag.address}`}>
+                      {canon}
+                    </span>
                   </div>
+                  {isBadQuality && <div className="ov-err-txt">Bad Quality</div>}
                   {isBelowMin && (
                     <div className="ov-err-txt">
-                      Below Min (&lt; {fmtScale(minDisplay)} {r.unit})
+                      Below Min (&lt; {fmtScale(minDisplay)} {tag.unit})
                     </div>
                   )}
                   {isAboveMax && (
                     <div className="ov-err-txt">
-                      Above Max (&gt; {fmtScale(maxDisplay)} {r.unit})
+                      Above Max (&gt; {fmtScale(maxDisplay)} {tag.unit})
                     </div>
                   )}
-                  {isFault && !isBelowMin && !isAboveMax && (
+                  {isFault && !isBadQuality && !isBelowMin && !isAboveMax && (
                     <div className="ov-err-txt">Channel Fault</div>
                   )}
                 </td>
 
-                {/* Separate Min column */}
+                {/* Min column */}
                 <td className="r num" style={{ whiteSpace: 'nowrap' }}>
-                  {isEditing ? (
+                  {isBool ? (
+                    <span className="ov-unavail">—</span>
+                  ) : isEditing ? (
                     <input
                       type="number"
                       step="any"
@@ -237,16 +242,16 @@ function SensorSectionCard({
                       value={draftMin}
                       onChange={(e) => setDraftMin(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') onSaveScale(dbTag);
+                        if (e.key === 'Enter') onSaveScale(canon);
                         if (e.key === 'Escape') onCancelEdit();
                       }}
-                      aria-label={`${r.tag} Min`}
+                      aria-label={`${canon} Min`}
                     />
                   ) : (
                     <button
                       type="button"
                       className={`ov-range-btn ${override?.minScale != null ? 'custom' : ''}`}
-                      onClick={() => onStartEdit(dbTag, minDisplay, maxDisplay, 'min')}
+                      onClick={() => onStartEdit(canon, minDisplay, maxDisplay, 'min')}
                       title="Click to edit Min limit"
                     >
                       {fmtScale(minDisplay)}
@@ -254,9 +259,11 @@ function SensorSectionCard({
                   )}
                 </td>
 
-                {/* Separate Max column */}
+                {/* Max column */}
                 <td className="r num" style={{ whiteSpace: 'nowrap' }}>
-                  {isEditing ? (
+                  {isBool ? (
+                    <span className="ov-unavail">—</span>
+                  ) : isEditing ? (
                     <input
                       type="number"
                       step="any"
@@ -265,16 +272,16 @@ function SensorSectionCard({
                       value={draftMax}
                       onChange={(e) => setDraftMax(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') onSaveScale(dbTag);
+                        if (e.key === 'Enter') onSaveScale(canon);
                         if (e.key === 'Escape') onCancelEdit();
                       }}
-                      aria-label={`${r.tag} Max`}
+                      aria-label={`${canon} Max`}
                     />
                   ) : (
                     <button
                       type="button"
                       className={`ov-range-btn ${override?.maxScale != null ? 'custom' : ''}`}
-                      onClick={() => onStartEdit(dbTag, minDisplay, maxDisplay, 'max')}
+                      onClick={() => onStartEdit(canon, minDisplay, maxDisplay, 'max')}
                       title="Click to edit Max limit"
                     >
                       {fmtScale(maxDisplay)}
@@ -282,6 +289,7 @@ function SensorSectionCard({
                   )}
                 </td>
 
+                {/* Actual Value column */}
                 <td className="r num" style={{ whiteSpace: 'nowrap' }}>
                   {isEditing ? (
                     <div style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
@@ -289,7 +297,7 @@ function SensorSectionCard({
                         type="button"
                         className="ov-btn-save"
                         disabled={savingScale}
-                        onClick={() => onSaveScale(dbTag)}
+                        onClick={() => onSaveScale(canon)}
                       >
                         Save
                       </button>
@@ -306,27 +314,29 @@ function SensorSectionCard({
                           type="button"
                           className="ov-btn-reset"
                           disabled={savingScale}
-                          onClick={() => onResetScale(dbTag)}
-                          title="Reset to PLC default"
+                          onClick={() => onResetScale(canon)}
+                          title="Reset to default limit"
                         >
                           ↺
                         </button>
                       )}
                     </div>
-                  ) : isUnavail ? (
-                    <span className="ov-unavail">No data</span>
+                  ) : isBadQuality ? (
+                    <span className="ov-bad-pill">Bad Quality</span>
+                  ) : isNoData ? (
+                    <span className="ov-unavail">No Data</span>
                   ) : (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       <span className={`ov-val-pill ${isRowErr ? 'err' : ''}`}>
-                        <strong>{actText}</strong>
-                        <small>{r.unit}</small>
+                        <strong>{displayValue}</strong>
+                        {tag.unit && <small>{tag.unit}</small>}
                       </span>
                       {isCustom && (
                         <button
                           type="button"
                           className="ov-btn-reset"
-                          onClick={() => onResetScale(dbTag)}
-                          title="Reset to PLC default Min/Max"
+                          onClick={() => onResetScale(canon)}
+                          title="Reset to default Min/Max"
                         >
                           ↺
                         </button>
@@ -344,7 +354,7 @@ function SensorSectionCard({
 }
 
 export default function OverviewPage() {
-  const { verifiedLive, alarms, loading, sensorScales, setSensorScales } =
+  const { verifiedLive, alarms, loading, sensorScales, setSensorScales, tagCatalog, tagSource } =
     usePlc();
 
   const [sectionFilter, setSectionFilter] = useState('all');
@@ -361,43 +371,98 @@ export default function OverviewPage() {
   const scaling = sensors?.scaling || {};
   const faults = sensors?.faults || {};
 
+  // Build sections and 3-column layout dynamically from backend tagCatalog,
+  // keeping all enabled display tags visible (showing "No Data" when not polled yet)
+  const { dynamicSections, columns, filterTabs } = useMemo(() => {
+    const activeDisplayTags = (tagCatalog || []).filter((t) => {
+      if (t.enabled === false) return false;
+      if (HIDDEN_OVERVIEW_CATEGORIES.has(t.category) && t.isBuiltin) return false;
+      if (HIDDEN_OVERVIEW_SECTIONS.has(t.section) && t.isBuiltin) return false;
+      return true;
+    });
+
+    const grouped = new Map();
+    for (const tag of activeDisplayTags) {
+      const secKey = tag.section || 'other';
+      if (!grouped.has(secKey)) grouped.set(secKey, []);
+      grouped.get(secKey).push(tag);
+    }
+
+    const orderedKeys = Object.keys(KNOWN_SECTION_META);
+    const extraKeys = [...grouped.keys()].filter((k) => !KNOWN_SECTION_META[k]);
+    const allKeys = [...orderedKeys.filter((k) => grouped.has(k)), ...extraKeys];
+
+    const sections = allKeys.map((secKey, idx) => {
+      const known = KNOWN_SECTION_META[secKey];
+      return {
+        key: secKey,
+        label: known ? known.label : formatSectionTitle(secKey),
+        shortLabel: known ? known.shortLabel : formatSectionTitle(secKey).toUpperCase(),
+        accent: known ? known.accent : EXTRA_ACCENTS[idx % EXTRA_ACCENTS.length],
+        column: known ? known.column : ((idx % 3) + 1),
+        diagramKey: known?.diagramKey || null,
+        tags: grouped.get(secKey) || [],
+      };
+    });
+
+    const cols = [[], [], []];
+    for (const sec of sections) {
+      const targetIdx = Math.max(0, Math.min(2, (sec.column || 1) - 1));
+      cols[targetIdx].push(sec);
+    }
+
+    const tabs = [...DEFAULT_DIAGRAM_TABS];
+    for (const extraKey of extraKeys) {
+      tabs.push({
+        key: extraKey,
+        diagramKey: null,
+        label: formatSectionTitle(extraKey).toUpperCase(),
+      });
+    }
+
+    return { dynamicSections: sections, columns: cols, filterTabs: tabs };
+  }, [tagCatalog]);
+
   const rangeAlerts = useMemo(() => {
     const alerts = [];
-    for (const col of ALL_COLUMNS) {
-      for (const sec of col) {
-        for (const r of sec.rows) {
-          const dbTag = r.tag.replace('-', '_').toUpperCase();
-          const ov = sensorScales?.[dbTag] || null;
-          const minRaw =
-            ov?.minScale != null
-              ? ov.minScale
-              : scaling?.[r.scl] ?? values?.[r.scl.toLowerCase()];
-          const maxRaw =
-            ov?.maxScale != null
-              ? ov.maxScale
-              : scaling?.[r.sch] ?? values?.[r.sch.toLowerCase()];
-          const rawAct = r.src === 'scaled' ? scaled?.[r.valKey] : values?.[r.valKey];
-          if (rawAct === null || rawAct === undefined || !Number.isFinite(Number(rawAct))) {
-            continue;
-          }
-          const act = Number(rawAct);
-          if (minRaw !== null && minRaw !== undefined && Number.isFinite(Number(minRaw)) && act < Number(minRaw)) {
-            alerts.push(`${r.desc}: ${act.toFixed(r.dec)} ${r.unit} (below Min ${fmtScale(minRaw)})`);
-          } else if (maxRaw !== null && maxRaw !== undefined && Number.isFinite(Number(maxRaw)) && act > Number(maxRaw)) {
-            alerts.push(`${r.desc}: ${act.toFixed(r.dec)} ${r.unit} (above Max ${fmtScale(maxRaw)})`);
-          }
+    for (const sec of dynamicSections) {
+      for (const tag of sec.tags) {
+        const {
+          canon,
+          minDisplay,
+          maxDisplay,
+          rawAct,
+          quality,
+          isFault,
+        } = resolveTagReadingValue(tag, verifiedLive, scaling, sensorScales);
+        if (verifiedLive && quality === 'BAD') {
+          alerts.push(`${tag.name} (${canon}): Bad Quality`);
+          continue;
+        }
+        if (rawAct === null || rawAct === undefined || typeof rawAct === 'boolean' || typeof rawAct === 'string') {
+          continue;
+        }
+        const act = Number(rawAct);
+        if (!Number.isFinite(act)) continue;
+        const dec = Number.isInteger(tag.decimalPlaces) ? tag.decimalPlaces : 2;
+        if (minDisplay !== null && minDisplay !== undefined && Number.isFinite(Number(minDisplay)) && act < Number(minDisplay)) {
+          alerts.push(`${tag.name} (${canon}): ${act.toFixed(dec)} ${tag.unit} (below Min ${fmtScale(minDisplay)})`);
+        } else if (maxDisplay !== null && maxDisplay !== undefined && Number.isFinite(Number(maxDisplay)) && act > Number(maxDisplay)) {
+          alerts.push(`${tag.name} (${canon}): ${act.toFixed(dec)} ${tag.unit} (above Max ${fmtScale(maxDisplay)})`);
+        } else if (isFault) {
+          alerts.push(`${tag.name} (${canon}): Channel Fault`);
         }
       }
     }
     return alerts;
-  }, [scaled, values, scaling, sensorScales]);
+  }, [dynamicSections, verifiedLive, scaling, sensorScales]);
 
   const pfVal = values.total_power_factor;
   const kwVal = values.kw_active_power ?? values.kw;
 
-  const handleStartEdit = (dbTag, curMin, curMax, field = 'min') => {
+  const handleStartEdit = (canonTag, curMin, curMax, field = 'min') => {
     setScaleMsg({ text: '', ok: true });
-    setEditingTag(dbTag);
+    setEditingTag(canonTag);
     setFocusField(field);
     setDraftMin(curMin !== null && curMin !== undefined ? String(curMin) : '');
     setDraftMax(curMax !== null && curMax !== undefined ? String(curMax) : '');
@@ -409,7 +474,7 @@ export default function OverviewPage() {
     setDraftMax('');
   };
 
-  const handleSaveScale = async (dbTag) => {
+  const handleSaveScale = async (canonTag) => {
     const minVal = draftMin.trim() === '' ? null : Number(draftMin);
     const maxVal = draftMax.trim() === '' ? null : Number(draftMax);
     if (minVal !== null && !Number.isFinite(minVal)) {
@@ -427,13 +492,13 @@ export default function OverviewPage() {
     setSavingScale(true);
     try {
       const res = await plcService.updateSensorScale({
-        tag: dbTag,
+        tag: canonTag,
         minScale: minVal,
         maxScale: maxVal,
       });
       if (res?.data) setSensorScales(res.data);
       setEditingTag(null);
-      setScaleMsg({ text: `Saved ${dbTag} limits.`, ok: true });
+      setScaleMsg({ text: `Saved ${canonTag} limits.`, ok: true });
     } catch (err) {
       setScaleMsg({ text: err.message || 'Failed to save limits.', ok: false });
     } finally {
@@ -441,13 +506,13 @@ export default function OverviewPage() {
     }
   };
 
-  const handleResetScale = async (dbTag) => {
+  const handleResetScale = async (canonTag) => {
     setSavingScale(true);
     try {
-      const res = await plcService.resetSensorScale(dbTag);
+      const res = await plcService.resetSensorScale(canonTag);
       if (res?.data) setSensorScales(res.data);
-      if (editingTag === dbTag) setEditingTag(null);
-      setScaleMsg({ text: `Reset ${dbTag} to PLC default Min/Max.`, ok: true });
+      if (editingTag === canonTag) setEditingTag(null);
+      setScaleMsg({ text: `Reset ${canonTag} to default Min/Max.`, ok: true });
     } catch (err) {
       setScaleMsg({ text: err.message || 'Failed to reset limits.', ok: false });
     } finally {
@@ -455,10 +520,14 @@ export default function OverviewPage() {
     }
   };
 
+  const selectedTabObj =
+    sectionFilter === 'all'
+      ? null
+      : filterTabs.find((t) => t.key === sectionFilter) || null;
   const filteredSingleSection =
     sectionFilter === 'all'
       ? null
-      : ALL_SECTIONS.find((s) => s.key === sectionFilter) || null;
+      : dynamicSections.find((s) => s.key === sectionFilter) || null;
 
   return (
     <div className="screen on" id="overview-screen" style={{ padding: '12px 18px 20px' }}>
@@ -483,6 +552,16 @@ export default function OverviewPage() {
           color: var(--navy2);
           margin: 0;
           letter-spacing: -0.02em;
+        }
+        .ov-mode-chip {
+          font-size: 11px;
+          font-weight: 700;
+          padding: 2px 8px;
+          border-radius: 999px;
+          background: #eef5fc;
+          color: #0d4c82;
+          border: 1px solid #bfdbfe;
+          text-transform: uppercase;
         }
         .ov-sec-tags {
           display: flex;
@@ -550,17 +629,13 @@ export default function OverviewPage() {
           border-bottom: 1px solid #e2eaf4;
           text-align: right;
         }
-        .ov-mini-tbl th:first-child {
-          text-align: left;
-        }
+        .ov-mini-tbl th:first-child { text-align: left; }
         .ov-mini-tbl td {
           padding: 3.5px 8px;
           border-bottom: 1px solid #eff4f9;
           vertical-align: middle;
         }
-        .ov-mini-tbl tr:last-child td {
-          border-bottom: 0;
-        }
+        .ov-mini-tbl tr:last-child td { border-bottom: 0; }
         .ov-mini-val {
           font-weight: 750;
           color: #0d4c82;
@@ -625,23 +700,15 @@ export default function OverviewPage() {
           padding: 4px 8px;
           border-bottom: 1px solid #e5edf5;
         }
-        .ov-tbl th.r, .ov-tbl td.r {
-          text-align: right;
-        }
+        .ov-tbl th.r, .ov-tbl td.r { text-align: right; }
         .ov-tbl td {
           padding: 5px 8px;
           border-bottom: 1px solid #eff4f9;
           vertical-align: middle;
         }
-        .ov-tbl tr:last-child td {
-          border-bottom: 0;
-        }
-        .ov-row-alt {
-          background: #fafcff;
-        }
-        .ov-row-err {
-          background: #fef2f2 !important;
-        }
+        .ov-tbl tr:last-child td { border-bottom: 0; }
+        .ov-row-alt { background: #fafcff; }
+        .ov-row-err { background: #fef2f2 !important; }
         .ov-name {
           display: flex;
           align-items: center;
@@ -686,6 +753,16 @@ export default function OverviewPage() {
           font-size: 10.5px;
           opacity: 0.9;
           font-weight: 600;
+        }
+        .ov-bad-pill {
+          display: inline-block;
+          padding: 2px 8px;
+          border-radius: 6px;
+          background: #fee2e2;
+          color: #991b1b;
+          border: 1px solid #fca5a5;
+          font-size: 11px;
+          font-weight: 700;
         }
         .ov-unavail {
           color: #94a3b8;
@@ -759,6 +836,9 @@ export default function OverviewPage() {
       <div className="ov-topbar">
         <div className="ov-title-wrap">
           <h1>SCADA</h1>
+          <span className="ov-mode-chip" title="Active PLC tag source mode">
+            Mode: {tagSource}
+          </span>
           {scaleMsg.text && (
             <span className={`ov-msg-pill ${scaleMsg.ok ? 'ok' : 'bad'}`}>
               {scaleMsg.text}
@@ -774,7 +854,7 @@ export default function OverviewPage() {
           >
             OVERVIEW
           </button>
-          {DIAGRAM_TABS.map((t) => (
+          {filterTabs.map((t) => (
             <button
               key={t.key}
               type="button"
@@ -814,13 +894,13 @@ export default function OverviewPage() {
           )}
           {rangeAlerts.length > 0 && (
             <div style={{ fontWeight: 700 }}>
-              Out of Range ({rangeAlerts.length}): {rangeAlerts.join('  •  ')}
+              Sensor Alerts ({rangeAlerts.length}): {rangeAlerts.join('  •  ')}
             </div>
           )}
         </div>
       )}
 
-      {/* Top 3 Summary Tables matching SCADA layout: Power Meter | Pressure (Water/Air) | Pressure (Steam) */}
+      {/* Top 3 Summary Tables */}
       <div className="ov-top-tables">
         <div className="ov-card" style={{ borderTop: '3px solid #0d3b6e' }}>
           <div className="ov-card-hd" style={{ justifyContent: 'space-between' }}>
@@ -946,23 +1026,23 @@ export default function OverviewPage() {
 
       {sectionFilter !== 'all' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="ov-card" style={{ padding: 10, borderTop: '3px solid #0d3b6e' }}>
-            <ScadaDiagrams2D
-              sectionKey={sectionFilter}
-              scaled={scaled}
-              values={values}
-              scaling={scaling}
-              faults={faults}
-              sensorScales={sensorScales}
-            />
-          </div>
-          {filteredSingleSection && (
-            <SensorSectionCard
+          {selectedTabObj?.diagramKey && (
+            <div className="ov-card" style={{ padding: 10, borderTop: '3px solid #0d3b6e' }}>
+              <ScadaDiagrams2D
+                sectionKey={selectedTabObj.diagramKey}
+                scaled={scaled}
+                values={values}
+                scaling={scaling}
+                faults={faults}
+                sensorScales={sensorScales}
+              />
+            </div>
+          )}
+          {filteredSingleSection ? (
+            <DynamicSectionCard
               section={filteredSingleSection}
-              scaled={scaled}
-              values={values}
+              live={verifiedLive}
               scaling={scaling}
-              faults={faults}
               sensorScales={sensorScales}
               editingTag={editingTag}
               focusField={focusField}
@@ -976,20 +1056,26 @@ export default function OverviewPage() {
               onResetScale={handleResetScale}
               onCancelEdit={handleCancelEdit}
             />
+          ) : (
+            <div className="ov-card" style={{ padding: '10px 14px', color: '#475569' }}>
+              No enabled sensors in this section for current mode ({tagSource}). Enable or add tags under <b>Configuration → PLC Tags</b>.
+            </div>
           )}
+        </div>
+      ) : dynamicSections.length === 0 ? (
+        <div className="ov-card" style={{ padding: '16px 18px', color: '#475569' }}>
+          No active PLC sensors enabled for mode <b>{tagSource}</b>. Configure or enable tags under <b>Configuration → PLC Tags</b>.
         </div>
       ) : (
         <div className="ov-grid">
-          {ALL_COLUMNS.map((col, colIdx) => (
+          {columns.map((col, colIdx) => (
             <div className="ov-col" key={colIdx}>
               {col.map((sec) => (
-                <SensorSectionCard
-                  key={sec.title}
+                <DynamicSectionCard
+                  key={sec.key}
                   section={sec}
-                  scaled={scaled}
-                  values={values}
+                  live={verifiedLive}
                   scaling={scaling}
-                  faults={faults}
                   sensorScales={sensorScales}
                   editingTag={editingTag}
                   focusField={focusField}

@@ -1,6 +1,7 @@
 import pool from "../config/db.js";
 import { listRates, listRules, listShifts } from "./masterData.service.js";
 import { listManualEntries, listQuickEntries } from "./entries.service.js";
+import { getDynamicTagSummary } from "./readingStorage.service.js";
 
 const shiftOfHour = (hour, shifts) => {
     const dayStart = shifts[0]?.start ?? 6;
@@ -27,12 +28,13 @@ const postTimestamp = (tsMs, dayStart) => {
  * `manual_entries`, `quick_entries`, `plc_events`, `shifts`, `packaging_rules`, `plant_rates`).
  */
 export const getDayReport = async ({ from, to, shift = "" }) => {
-    const [shifts, rules, ratesList, manualEntriesAll, quickEntriesAll] = await Promise.all([
+    const [shifts, rules, ratesList, manualEntriesAll, quickEntriesAll, dynamicSensorSummary] = await Promise.all([
         listShifts(),
         listRules(),
         listRates(),
         listManualEntries(),
-        listQuickEntries()
+        listQuickEntries(),
+        getDynamicTagSummary({ from, to })
     ]);
 
     const dayStart = shifts[0]?.start ?? 6;
@@ -255,6 +257,7 @@ export const getDayReport = async ({ from, to, shift = "" }) => {
         quickEntries: filteredQuick,
         allQuickEntries: quickEntriesAll,
         plcEvents: filteredEvents,
+        dynamicSensorSummary,
         transactions
     };
 };

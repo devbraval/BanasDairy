@@ -122,6 +122,134 @@ export function sanitizeTagKey(tagName) {
         .replace(/^_+|_+$/g, "");
 }
 
+/**
+ * Canonical tag key format across backend, DB, Socket.IO and React UI:
+ * e.g. "TT_01", "tt_01", "TT-01" all canonicalize to "TT_01".
+ */
+export function canonicalizeTagKey(tagName) {
+    return String(tagName || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+}
+
+const VALID_NODES7_PATTERN =
+    /^(?:DB\d+,(?:X\d+\.\d+|BIT\d+\.\d+|BYTE\d+|CHAR\d+|INT\d+|DINT\d+|WORD\d+|DWORD\d+|REAL\d+|R\d+|STRING\d+(?:\.\d+)?)|(?:I|Q|M)\d+\.\d+|(?:I|Q|M)(?:B|W|I|D|DI|R)\d+)$/i;
+
+/**
+ * Accepts either TIA format (%IW96, %MD8000, %DB2.DBD2, %M50.0) or direct
+ * nodes7 format (DB2,REAL2, II96, MR8000, M50.0) and validates it.
+ */
+export function resolvePlcAddress(rawAddr, dataType = "REAL") {
+    const trimmed = String(rawAddr || "").trim();
+    if (!trimmed) return { valid: false, s7Address: null, tiaAddress: null };
+
+    const upper = trimmed.toUpperCase();
+    // Already nodes7 format?
+    if (VALID_NODES7_PATTERN.test(upper)) {
+        return { valid: true, s7Address: upper, tiaAddress: trimmed };
+    }
+
+    // Try TIA Portal format (%IW96, DB2.DBD2, %M50.0)
+    const converted = toNodes7Address(trimmed, dataType);
+    if (converted && VALID_NODES7_PATTERN.test(converted)) {
+        return { valid: true, s7Address: converted.toUpperCase(), tiaAddress: trimmed };
+    }
+
+    return { valid: false, s7Address: null, tiaAddress: null };
+}
+
+const SIMULATION_TEMPERATURE_SEED = {
+    TT_01: "DB2,REAL2",
+    TT_02: "DB2,REAL42",
+    TT_03: "DB2,REAL82",
+    TT_04: "DB2,REAL122",
+    TT_05: "DB2,REAL162",
+    TT_06: "DB2,REAL202",
+    TT_07: "DB2,REAL242",
+    TT_08: "DB2,REAL282"
+};
+
+const BUILTIN_DISPLAY_META = {
+    TT_05: { name: "Steam Line Main Header Temp", section: "steam", unit: "°C", dec: 1, min: 0, max: 200, order: 10 },
+    PT_05: { name: "Steam Main Header Pressure", section: "steam", unit: "Bar", dec: 2, min: 0, max: 25, order: 20 },
+    PT_06: { name: "Steam Accumulator Pressure", section: "steam", unit: "Bar", dec: 2, min: 0, max: 25, order: 30 },
+    PT_07: { name: "FF Dryer Steam Pressure", section: "steam", unit: "Bar", dec: 2, min: 0, max: 16, order: 40 },
+    PT_09: { name: "Blancher / Cooker Steam Pressure", section: "steam", unit: "Bar", dec: 2, min: 0, max: 16, order: 50 },
+    PT_10: { name: "Fryer Blancher Steam Pressure", section: "steam", unit: "Bar", dec: 2, min: 0, max: 16, order: 60 },
+    FT1_SAI: { name: "HP Steam Line Flow", section: "steam", unit: "kg/hr", dec: 0, min: 0, max: 4000, order: 70 },
+    FT2_SAI: { name: "Condensate Line Flow", section: "steam", unit: "Ltr/hr", dec: 0, min: 0, max: 4000, order: 80 },
+
+    TT_06: { name: "PHE Outlet Temperature", section: "hot_water", unit: "°C", dec: 1, min: 0, max: 150, order: 10 },
+
+    TT_01: { name: "Filtrate Header Temperature", section: "filtrate_water", unit: "°C", dec: 1, min: 0, max: 100, order: 10 },
+    PT_01: { name: "Filtrate Header Pressure", section: "filtrate_water", unit: "Bar", dec: 2, min: 0, max: 10, order: 20 },
+    FT3_SAI: { name: "Raw Water Flow", section: "filtrate_water", unit: "m³/h", dec: 2, min: 0, max: 30, order: 30 },
+
+    TT_02: { name: "Soft Water Temperature", section: "soft_water", unit: "°C", dec: 1, min: 0, max: 100, order: 10 },
+    PT_02: { name: "Soft Water Pressure", section: "soft_water", unit: "Bar", dec: 2, min: 0, max: 10, order: 20 },
+    FT4_SAI: { name: "Soft Water Flow", section: "soft_water", unit: "m³/h", dec: 2, min: 0, max: 30, order: 30 },
+
+    PT_04: { name: "Air Line Header Pressure", section: "compressor_air", unit: "Bar", dec: 2, min: 0, max: 12, order: 10 },
+    FT6_SAI: { name: "Air Line Flow", section: "compressor_air", unit: "Nm³/h", dec: 1, min: 0, max: 250, order: 20 },
+
+    TT_03: { name: "Chilled Water Header Temp", section: "chilled_water", unit: "°C", dec: 1, min: -10, max: 50, order: 10 },
+    TT_04: { name: "Retrograder Header Temp", section: "chilled_water", unit: "°C", dec: 1, min: -10, max: 50, order: 20 },
+    PT_03: { name: "Chilled Water Pressure", section: "chilled_water", unit: "Bar", dec: 2, min: 0, max: 10, order: 30 },
+    FT7_SAI: { name: "Chilled Water Flow", section: "chilled_water", unit: "m³/h", dec: 2, min: 0, max: 40, order: 40 },
+    FT5_SAI: { name: "RO Water Flow", section: "chilled_water", unit: "m³/h", dec: 2, min: 0, max: 20, order: 50 },
+
+    TT_07: { name: "Oil Tank Temp (FF Line)", section: "vegetable_oil", unit: "°C", dec: 1, min: 0, max: 250, order: 10 },
+    TT_08: { name: "Oil Tank Temp (SP Line)", section: "vegetable_oil", unit: "°C", dec: 1, min: 0, max: 250, order: 20 },
+    FT8_SAI: { name: "Veg Oil Flow (FF Line)", section: "vegetable_oil", unit: "m³/h", dec: 4, min: 0, max: 0.2, order: 30 },
+    FT9_SAI: { name: "Veg Oil Flow (SP Line)", section: "vegetable_oil", unit: "m³/h", dec: 4, min: 0, max: 0.2, order: 40 },
+};
+
+export function enrichCatalogTag(t) {
+    const meta = BUILTIN_DISPLAY_META[t.tagName];
+    const simAddr = SIMULATION_TEMPERATURE_SEED[t.tagName] || null;
+    const isAnalogRawInt =
+        (t.category === "temperature" || t.category === "pressure") &&
+        String(t.dataType || "").toLowerCase() === "int";
+
+    let section = meta?.section || "other";
+    if (!meta) {
+        if (t.category === "power") section = "power_meter";
+        else if (t.category === "pid") section = "pid";
+        else if (t.category === "fault") section = "diagnostics";
+        else if (t.category === "scaling") section = "scaling";
+        else if (t.category === "flow_raw" || t.category === "flow_total") section = "flow_aux";
+        else if (t.category === "pressure") section = "pressure_aux";
+    }
+
+    let category = t.category || "other";
+    if (category === "flow_scaled") category = "flow";
+    if (category === "power") {
+        if (/voltage/i.test(t.tagName)) category = "voltage";
+        else if (/current/i.test(t.tagName)) category = "current";
+        else category = "power";
+    }
+
+    return {
+        ...t,
+        canonicalKey: canonicalizeTagKey(t.tagName),
+        displayName: meta?.name || t.description || t.tagName,
+        category,
+        section,
+        unit: meta?.unit ?? t.unit ?? "",
+        decimalPlaces: meta?.dec ?? (category === "flow" ? 2 : category === "temperature" ? 1 : 2),
+        minScale: meta?.min ?? null,
+        maxScale: meta?.max ?? null,
+        sortOrder: meta?.order ?? 100,
+        scaleRawMax: isAnalogRawInt ? 27648 : null,
+        enabled: true,
+        simulationEnabled: Boolean(simAddr),
+        simulationAddress: simAddr,
+        isBuiltin: true
+    };
+}
+
 const IGNORED_TAG_PATTERN =
     /^(Tag_\d+|AI_SPARE_\d+|AO_SPARE_\d+|Clock_|FirstScan|DiagStatusUpdate|AlwaysTRUE|AlwaysFALSE|System_Byte|1S PULSE|1MIN PULSE|1_H|DT_TIME|ScripTag|test|row|test3|TIME|ScreenNo|CurrentUser|AlarmVisible|daily_consu_24h)/i;
 

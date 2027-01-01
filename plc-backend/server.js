@@ -10,6 +10,7 @@ import { getHealth } from "./controllers/plc.controller.js";
 import { corsMiddleware } from "./middleware/cors.middleware.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
 import configRoutes from "./routes/config.routes.js";
+import authRoutes from "./routes/auth.routes.js";
 import entriesRoutes from "./routes/entries.routes.js";
 import plcRoutes from "./routes/plc.routes.js";
 import reportRoutes from "./routes/report.routes.js";
@@ -24,6 +25,7 @@ app.use(express.json({ limit: "2mb" }));
 
 app.get("/health", getHealth);
 app.get("/api/health", getHealth);
+app.use("/api/auth", authRoutes);
 app.use("/api/plc", plcRoutes);
 app.use("/api/config", configRoutes);
 app.use("/api/entries", entriesRoutes);

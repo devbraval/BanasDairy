@@ -34,6 +34,32 @@ export const PLC_VARIABLES = {
     }
 };
 
+export const SIMULATION_VARIABLES = {
+    TT_01: "DB2,REAL2",
+    TT_02: "DB2,REAL42"
+};
+
+export const SIMULATION_SENSOR_META = [
+    {
+        tagName: "TT_01",
+        key: "tt_01",
+        scaledKey: "tt_01_c",
+        s7Address: "DB2,REAL2",
+        dataType: "Real",
+        unit: "°C",
+        description: "Simulated Temperature Sensor -- TT-01"
+    },
+    {
+        tagName: "TT_02",
+        key: "tt_02",
+        scaledKey: "tt_02_c",
+        s7Address: "DB2,REAL42",
+        dataType: "Real",
+        unit: "°C",
+        description: "Simulated Temperature Sensor -- TT-02"
+    }
+];
+
 export const variables = Object.fromEntries(
     Object.entries(PLC_VARIABLES).map(([tag, config]) => [tag, config.address])
 );

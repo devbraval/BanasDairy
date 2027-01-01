@@ -105,6 +105,7 @@ async function run() {
         PORT: String(TEST_BACKEND_PORT),
         PLC_IP: MOCK_HOST,
         PLC_PORT: String(MOCK_PORT),
+        PLC_TAG_SOURCE: 'sensors',
         MOCK_PLC_STATE_URL: `http://${MOCK_HOST}:${MOCK_HTTP_PORT}/sensor-state`,
         PLC_POLL_INTERVAL_MS: '500',
         DB_LOG_INTERVAL_MS: '1000',

@@ -8,21 +8,29 @@ import {
     getPLCConnectionState,
     isPLCConnected,
     readPLCData,
-    validateCsvSensorData,
-    validatePLCData
+    validateDynamicTagReadings,
+    validatePLCData,
+    validateSimulationData
 } from "./plc.service.js";
 import {
     getSensorScaleOverrides,
+    insertDynamicTagReadings,
     insertPlcEvent,
     insertReading,
     insertSensorReading
 } from "./readingStorage.service.js";
+import {
+    getActivePollingTags,
+    getTagCatalogForMode,
+    loadTagCatalog
+} from "./sensorConfig.service.js";
 import {
     emitPLCData,
     emitPLCError,
     emitPLCEvent,
     emitPLCStatus,
     emitPLCStored,
+    emitSyncEvent,
     getConnectedClientsCount
 } from "./socket.service.js";
 
@@ -33,6 +41,7 @@ class PollingService {
         this.isPolling = false;
         this.isLogging = false;
         this.isReconnecting = false;
+        this.isDisconnecting = false;
 
         this.pollTimer = null;
         this.dbLogTimer = null;
@@ -184,8 +193,13 @@ class PollingService {
     }
 
     async attemptConnect() {
-        if (this.shuttingDown || this.isReconnecting || isPLCConnected()) {
+        if (this.shuttingDown || this.isReconnecting || this.isDisconnecting || isPLCConnected()) {
             return;
+        }
+
+        if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
         }
 
         this.isReconnecting = true;
@@ -223,12 +237,20 @@ class PollingService {
     }
 
     async handlePLCDisconnect(reason) {
-        this.plcState.lastDisconnectedAt = new Date().toISOString();
-        this.plcState.lastError = reason;
-        await disconnectPLC();
-        emitPLCStatus(this.getStatusSnapshot());
-        this.recordEvent("PLC_DISCONNECTED", "crit", `PLC disconnected: ${reason}`);
-        this.scheduleReconnect();
+        if (this.isDisconnecting || this.shuttingDown) {
+            return;
+        }
+        this.isDisconnecting = true;
+        try {
+            this.plcState.lastDisconnectedAt = new Date().toISOString();
+            this.plcState.lastError = reason;
+            await disconnectPLC();
+            emitPLCStatus(this.getStatusSnapshot());
+            this.recordEvent("PLC_DISCONNECTED", "crit", `PLC disconnected: ${reason}`);
+            this.scheduleReconnect();
+        } finally {
+            this.isDisconnecting = false;
+        }
     }
 
     async persistReading(reading) {
@@ -257,6 +279,13 @@ class PollingService {
             try {
                 let inserted = null;
                 if (reading.sensorSnapshot) {
+                    if (reading.sensorSnapshot.readings) {
+                        await insertDynamicTagReadings(
+                            reading.sensorSnapshot.readings,
+                            reading.timestamp,
+                            env.plc.tagSource
+                        );
+                    }
                     const sensorRow = await insertSensorReading(
                         reading.sensorSnapshot,
                         reading.timestamp
@@ -350,20 +379,50 @@ class PollingService {
                 const rawValues = await readPLCData();
                 let validation = null;
                 let sensorCheck = null;
+                let activeTags = [];
 
                 if (env.plc.tagSource === "legacy") {
                     validation = validatePLCData(rawValues);
                 } else if (env.plc.tagSource === "both") {
                     validation = validatePLCData(rawValues);
-                    sensorCheck = validateCsvSensorData(rawValues, this.scaleOverrides);
+                    activeTags = getActivePollingTags("sensors");
+                    sensorCheck = validateDynamicTagReadings(
+                        rawValues,
+                        this.scaleOverrides,
+                        "sensors",
+                        activeTags
+                    );
                     if (!validation.valid && sensorCheck.valid) {
-                        validation = { valid: true, data: sensorCheck.derivedLegacy, errors: [] };
+                        validation = {
+                            valid: true,
+                            data: sensorCheck.derivedLegacy || {},
+                            errors: []
+                        };
                     }
                 } else {
-                    sensorCheck = validateCsvSensorData(rawValues, this.scaleOverrides);
+                    activeTags = getActivePollingTags(env.plc.tagSource);
+                    sensorCheck = validateDynamicTagReadings(
+                        rawValues,
+                        this.scaleOverrides,
+                        env.plc.tagSource,
+                        activeTags
+                    );
+                    const simData =
+                        env.plc.tagSource === "simulation"
+                            ? Object.fromEntries(
+                                  Object.entries(sensorCheck.readings)
+                                      .filter(([, r]) => r.quality === "GOOD")
+                                      .map(([k, r]) => [k, r.value])
+                              )
+                            : sensorCheck.derivedLegacy || {};
                     validation = sensorCheck.valid
-                        ? { valid: true, data: sensorCheck.derivedLegacy, errors: [] }
+                        ? { valid: true, data: simData, errors: sensorCheck.errors }
                         : { valid: false, data: null, errors: sensorCheck.errors };
+                    if (sensorCheck.valid && sensorCheck.errors.length > 0) {
+                        console.warn(
+                            `Partial PLC tag read warning: ${sensorCheck.errors.slice(0, 4).join("; ")}`
+                        );
+                    }
                 }
                 this.lastRawValues = rawValues;
 
@@ -419,15 +478,47 @@ class PollingService {
                     };
                 }
 
-                const mockExtras = await this.fetchMockSensorExtras();
+                const mockExtras =
+                    env.plc.tagSource === "simulation" ? null : await this.fetchMockSensorExtras();
                 const baseMerged = {
                     ...validation.data,
+                    tagSource: env.plc.tagSource,
+                    connection: getPLCConnectionState(),
                     ...(csvUtilities ? { utilities: csvUtilities } : {}),
-                    ...(sensorCheck?.valid ? { sensors: sensorCheck.snapshot } : {})
+                    ...(sensorCheck?.valid
+                        ? {
+                              sensors: sensorCheck.snapshot,
+                              readings: sensorCheck.snapshot.readings,
+                              tagMetadata: activeTags.map((t) => ({
+                                  key: t.canonicalKey,
+                                  name: t.name,
+                                  unit: t.unit,
+                                  category: t.category,
+                                  section: t.section,
+                                  dataType: t.dataType
+                              }))
+                          }
+                        : {})
                 };
                 const mergedData = mockExtras
                     ? { ...mockExtras, ...baseMerged, simulated: true }
                     : baseMerged;
+
+                if (env.plc.tagSource === "legacy") {
+                    console.log(
+                        `[PLC LIVE] ${now.toISOString()} | Temp: ${validation.data.Temperature} °C | Pressure: ${validation.data.Pressure} bar | Motor: ${validation.data.MotorStatus ? "RUN" : "STOP"}`
+                    );
+                } else if (sensorCheck?.snapshot?.readings) {
+                    const displayReadings = Object.values(sensorCheck.snapshot.readings)
+                        .filter((r) => r.category !== "fault" && r.category !== "scaling")
+                        .slice(0, 12)
+                        .map((r) =>
+                            `${r.key}: ${r.quality === "GOOD" && r.value !== null ? `${r.value}${r.unit ? ` ${r.unit}` : ""}` : "BAD"}`
+                        );
+                    console.log(
+                        `[PLC LIVE] ${now.toISOString()} (${env.plc.tagSource}) | ${displayReadings.join(" | ")} | Valid: ${sensorCheck.snapshot.summary.validCount}/${sensorCheck.snapshot.summary.totalConfigured}`
+                    );
+                }
 
                 const reading = {
                     sequence: this.sequenceCounter,
@@ -461,9 +552,9 @@ class PollingService {
                     isStale: false
                 });
 
-                // When DB logging interval is <= poll interval, persist right after each valid poll
-                // to prevent timer phase drift while still enforcing DB interval & dedup guards.
-                if (env.db.logIntervalMs <= env.plc.pollIntervalMs) {
+                // Store immediately on the very first valid reading or whenever dbLogInterval <= pollInterval;
+                // otherwise dbLogTimer handles periodic DB writes while guarding against duplicates.
+                if (this.lastPersistedSequence === null || env.db.logIntervalMs <= env.plc.pollIntervalMs) {
                     await this.persistReading(reading);
                 }
             } catch (error) {
@@ -487,7 +578,13 @@ class PollingService {
     async refreshScaleOverrides() {
         this.scaleOverrides = await getSensorScaleOverrides();
         if (this.lastRawValues && env.plc.tagSource !== "legacy") {
-            const sensorCheck = validateCsvSensorData(this.lastRawValues, this.scaleOverrides);
+            const activeTags = getActivePollingTags(env.plc.tagSource);
+            const sensorCheck = validateDynamicTagReadings(
+                this.lastRawValues,
+                this.scaleOverrides,
+                env.plc.tagSource,
+                activeTags
+            );
             if (sensorCheck.valid && this.latestReading) {
                 const now = new Date();
                 this.latestSensorSnapshot = {
@@ -495,12 +592,21 @@ class PollingService {
                     timestamp: now.toISOString(),
                     ...sensorCheck.snapshot
                 };
+                const extraFields =
+                    env.plc.tagSource === "simulation"
+                        ? Object.fromEntries(
+                              Object.entries(sensorCheck.readings)
+                                  .filter(([, r]) => r.quality === "GOOD")
+                                  .map(([k, r]) => [k, r.value])
+                          )
+                        : sensorCheck.derivedLegacy || {};
                 this.latestReading = {
                     ...this.latestReading,
                     data: {
                         ...this.latestReading.data,
-                        ...sensorCheck.derivedLegacy,
-                        sensors: sensorCheck.snapshot
+                        ...extraFields,
+                        sensors: sensorCheck.snapshot,
+                        readings: sensorCheck.snapshot.readings
                     },
                     sensorSnapshot: sensorCheck.snapshot
                 };
@@ -513,6 +619,34 @@ class PollingService {
             }
         }
         return this.scaleOverrides;
+    }
+
+    async reloadTags() {
+        if (this.activePollPromise) {
+            await Promise.allSettled([this.activePollPromise]);
+        }
+
+        await loadTagCatalog();
+        this.lastRawValues = null;
+
+        if (this.running && env.plc.tagSource !== "legacy") {
+            if (this.reconnectTimer) {
+                clearTimeout(this.reconnectTimer);
+                this.reconnectTimer = null;
+            }
+            await disconnectPLC();
+            await this.attemptConnect();
+            if (isPLCConnected()) {
+                await this.pollOnce().catch((err) => {
+                    console.warn("Post-reload poll warning:", err.message);
+                });
+            }
+        }
+
+        const catalog = getTagCatalogForMode(env.plc.tagSource);
+        emitSyncEvent("tags:updated", catalog);
+        emitPLCStatus(this.getStatusSnapshot());
+        return catalog;
     }
 
     async start() {
@@ -528,6 +662,7 @@ class PollingService {
         this.dbState.connected = dbHealth.connected;
         this.dbState.lastError = dbHealth.error;
 
+        await loadTagCatalog();
         await this.refreshScaleOverrides().catch(() => {});
 
         // Initial connection attempt (non-fatal if PLC is temporarily offline).
